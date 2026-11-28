@@ -163,6 +163,8 @@ img { max-width: 100%; display: block; }
 .destaque__rotulo { display: block; font-size: .75rem; text-transform: uppercase; color: var(--muted); }
 .destaque__valor { display: block; font-size: 1.15rem; font-weight: 700; color: var(--accent); }
 
+.ficha__obs { margin: 0; font-size: .9rem; color: var(--muted); }
+
 .ficha__dados { display: grid; grid-template-columns: max-content 1fr; gap: 6px 14px; margin: 0; font-size: .92rem; }
 .ficha__dados dt { color: var(--muted); }
 .ficha__dados dd { margin: 0; font-weight: 600; overflow-wrap: anywhere; }

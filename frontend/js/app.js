@@ -122,6 +122,91 @@ async function buscar(termo) {
   }
 }
 
+/* ---------- Ficha Técnica (modal) ---------- */
+
+const modal = document.getElementById("modal-ficha");
+const fichaConteudo = document.getElementById("ficha-conteudo");
+const IMAGEM_PADRAO = "img/placeholder.svg";
+
+function formatarQuantidade(qtd) {
+  if (!qtd) return "Não informada";
+  return qtd === 1 ? "1 unidade" : `Kit com ${qtd}`;
+}
+
+// "/img/item1.png" vira "img/item1.png" para funcionar relativo à pasta do frontend
+function resolverImagem(url) {
+  if (!url) return IMAGEM_PADRAO;
+  return url.startsWith("/") ? url.slice(1) : url;
+}
+
+function montarDestaque(rotulo, valor) {
+  const div = el("div", "destaque");
+  div.append(el("span", "destaque__rotulo", rotulo), el("span", "destaque__valor", valor));
+  return div;
+}
+
+function montarFicha(item) {
+  const ficha = el("div", "ficha");
+
+  const img = el("img", "ficha__img");
+  img.src = resolverImagem(item.imagem_url);
+  img.alt = `Imagem ilustrativa: ${item.descricao}`;
+  img.addEventListener("error", () => { img.src = IMAGEM_PADRAO; }, { once: true });
+  ficha.append(img, el("p", "ficha__desc", item.descricao));
+
+  if (!estaDisponivel(item)) {
+    ficha.append(el("div", "ficha__alerta",
+      `Atenção: item ${item.status_disponibilidade || "indisponível"} — segregado para manutenção ou afiação. Não entregar no balcão.`));
+  }
+
+  const destaques = el("div", "ficha__destaques");
+  destaques.append(
+    montarDestaque("Locação (Armário–Gaveta–Posição)", formatarLocacao(item.locacao)),
+    montarDestaque("Quantidade padrão", formatarQuantidade(item.quantidade_padrao)),
+  );
+  ficha.append(destaques);
+
+  const dados = el("dl", "ficha__dados");
+  [
+    ["Kardex", item.codigo_kardex],
+    ["Número", item.numero],
+    ["Código VE", item.codigo_ve],
+    ["O-ring", item.medida_oring],
+    ["OP", item.op],
+    ["Estação", item.estacao],
+    ["Status", item.status_disponibilidade],
+  ]
+    .filter(([, valor]) => valor)
+    .forEach(([rotulo, valor]) => dados.append(el("dt", null, rotulo), el("dd", null, valor)));
+  ficha.append(dados);
+
+  if (item.observacoes_tecnicas) {
+    ficha.append(el("p", "ficha__obs", item.observacoes_tecnicas));
+  }
+  return ficha;
+}
+
+async function abrirFicha(id) {
+  fichaConteudo.replaceChildren(el("p", "status", "Carregando ficha técnica..."));
+  modal.showModal();
+
+  try {
+    const resposta = await fetch(`${API_BASE}/itens/${encodeURIComponent(id)}/ficha`);
+    if (resposta.status === 404) throw new Error("Item não encontrado.");
+    if (!resposta.ok) throw new Error(`HTTP ${resposta.status}`);
+    const item = await resposta.json();
+    fichaConteudo.replaceChildren(montarFicha(item));
+  } catch (erro) {
+    fichaConteudo.replaceChildren(el("p", "status status--erro", "Não foi possível carregar a ficha técnica."));
+    console.error(erro);
+  }
+}
+
+// Fecha ao clicar fora da caixa (no fundo escurecido)
+modal.addEventListener("click", (evento) => {
+  if (evento.target === modal) modal.close();
+});
+
 /* ---------- Eventos ---------- */
 
 // Busca enquanto digita (espera 300 ms sem digitar)
@@ -137,11 +222,10 @@ form.addEventListener("submit", (evento) => {
   buscar(campo.value);
 });
 
-// Clique em um item da lista (a ficha técnica entra na Parte 4)
+// Clique em um item da lista abre a ficha técnica
 lista.addEventListener("click", (evento) => {
   const botao = evento.target.closest(".item");
-  if (!botao) return;
-  console.log("Item selecionado:", botao.dataset.id);
+  if (botao) abrirFicha(botao.dataset.id);
 });
 
 // Ao abrir a página, já mostra a lista completa
