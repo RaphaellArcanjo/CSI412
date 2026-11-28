@@ -76,6 +76,7 @@ img { max-width: 100%; display: block; }
 .resultados { list-style: none; margin: 0 0 32px; padding: 0; display: grid; gap: 10px; }
 
 .vazio {
+  grid-column: 1 / -1;
   padding: 28px 16px;
   text-align: center;
   color: var(--muted);
