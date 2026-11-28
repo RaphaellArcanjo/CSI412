@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 200" role="img" aria-label="Imagem ilustrativa indisponível">
+  <rect width="320" height="200" fill="#e8ecf1"/>
+  <g fill="none" stroke="#8a96a8" stroke-width="6" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M128 132l44-44"/>
+    <path d="M172 88a22 22 0 1 0 30-30l-14 14-12-4-4-12 14-14a22 22 0 0 0-30 30"/>
+    <path d="M128 132l-14 14a8 8 0 0 1-12-12l14-14"/>
+  </g>
+  <text x="160" y="182" font-family="system-ui, sans-serif" font-size="13" fill="#5b6778" text-anchor="middle">Imagem ilustrativa</text>
+</svg>

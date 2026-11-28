@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Consultor de Ferramentas GFER</title>
+  <meta name="description" content="Busca de ferramentas e insumos do setor GFER (dados fictícios).">
+  <link rel="stylesheet" href="css/styles.css">
+</head>
+<body>
+  <header class="topo">
+    <div class="container">
+      <h1 class="topo__titulo">Consultor de Ferramentas <span>GFER</span></h1>
+      <p class="topo__sub">Base 100% fictícia &middot; Incremento 1</p>
+    </div>
+  </header>
+
+  <main class="container">
+    <form id="form-busca" class="busca" role="search" autocomplete="off">
+      <label for="campo-busca" class="busca__label">
+        Buscar por OP, estação, locação, Kardex, número, VE, O-ring ou descrição
+      </label>
+      <div class="busca__linha">
+        <input id="campo-busca" class="busca__campo" type="search" name="q"
+               placeholder="Ex.: KDX1020, OP-2026-01, A1-G03-P05, 12x2"
+               aria-describedby="status-busca" enterkeyhint="search">
+        <button type="submit" class="busca__botao">Buscar</button>
+      </div>
+    </form>
+
+    <p id="status-busca" class="status" role="status" aria-live="polite"></p>
+
+    <ul id="lista-resultados" class="resultados" aria-label="Resultados da busca"></ul>
+  </main>
+
+  <dialog id="modal-ficha" class="modal" aria-labelledby="ficha-titulo">
+    <div class="modal__cabecalho">
+      <h2 id="ficha-titulo" class="modal__titulo">Ficha Técnica</h2>
+      <button type="button" class="modal__fechar" data-fechar aria-label="Fechar ficha técnica">&times;</button>
+    </div>
+    <div id="ficha-conteudo" class="modal__corpo"></div>
+  </dialog>
+
+  <script src="js/app.js"></script>
+</body>
+</html>
