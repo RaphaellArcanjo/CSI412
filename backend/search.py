@@ -1,0 +1,186 @@
+import re
+import unicodedata
+
+from pydantic import BaseModel
+from sqlalchemy import Engine, event, func, or_, select
+from sqlalchemy.orm import Session, contains_eager, joinedload
+
+try:
+    from .models import Estacao, FerramentaInsumo, Locacao, OrdemProducao
+except ImportError:
+    from models import Estacao, FerramentaInsumo, Locacao, OrdemProducao
+
+
+class LocacaoResponse(BaseModel):
+    armario: str
+    gaveta: str
+    posicao: str
+
+
+class ItemResponse(BaseModel):
+    id: int
+    codigo_kardex: str | None = None
+    numero: str | None = None
+    codigo_ve: str | None = None
+    medida_oring: str | None = None
+    descricao: str
+    op: str | None = None
+    estacao: str | None = None
+    locacao: LocacaoResponse | None = None
+    quantidade_padrao: int | None = None
+    status_disponibilidade: str
+    imagem_url: str | None = None
+
+
+class ItemDetalheResponse(ItemResponse):
+    observacoes_tecnicas: str | None = None
+
+
+def normalize_text(text: str | None) -> str:
+    """Remove acentos, traços, pontos, espaços e pontuações simples e converte para minúsculas."""
+    if not text:
+        return ""
+    decomposed = unicodedata.normalize("NFKD", str(text))
+    without_accents = "".join(
+        ch for ch in decomposed if not unicodedata.combining(ch)
+    )
+    return re.sub(r"[^a-z0-9]", "", without_accents.lower())
+
+
+@event.listens_for(Engine, "connect")
+def _register_sqlite_norm_function(dbapi_connection, _connection_record) -> None:
+    if hasattr(dbapi_connection, "create_function"):
+        dbapi_connection.create_function("gfer_norm", 1, normalize_text)
+
+
+def _ensure_norm_function(db: Session) -> None:
+    pool_proxy = db.connection().connection
+    raw_conn = getattr(pool_proxy, "driver_connection", pool_proxy)
+    if hasattr(raw_conn, "create_function"):
+        raw_conn.create_function("gfer_norm", 1, normalize_text)
+
+
+def search_items(
+    db: Session,
+    q: str | None = None,
+    limit: int = 100,
+    offset: int = 0,
+) -> list[FerramentaInsumo]:
+    """Busca itens nos 8 campos combinados (UC01) aplicando normalização."""
+    if q is None or not q.strip():
+        stmt = (
+            select(FerramentaInsumo)
+            .options(
+                joinedload(FerramentaInsumo.ordem_producao),
+                joinedload(FerramentaInsumo.estacao),
+                joinedload(FerramentaInsumo.locacao),
+                joinedload(FerramentaInsumo.ficha_tecnica),
+            )
+            .order_by(FerramentaInsumo.id)
+            .offset(offset)
+            .limit(limit)
+        )
+        return list(db.scalars(stmt).unique().all())
+
+    norm_q = normalize_text(q)
+    if not norm_q:
+        return []
+
+    _ensure_norm_function(db)
+
+    locacao_combinada = (
+        func.coalesce(Locacao.armario, "")
+        + func.coalesce(Locacao.gaveta, "")
+        + func.coalesce(Locacao.posicao, "")
+    )
+
+    stmt = (
+        select(FerramentaInsumo)
+        .outerjoin(FerramentaInsumo.ordem_producao)
+        .outerjoin(FerramentaInsumo.estacao)
+        .outerjoin(FerramentaInsumo.locacao)
+        .options(
+            contains_eager(FerramentaInsumo.ordem_producao),
+            contains_eager(FerramentaInsumo.estacao),
+            contains_eager(FerramentaInsumo.locacao),
+            joinedload(FerramentaInsumo.ficha_tecnica),
+        )
+        .where(
+            or_(
+                func.gfer_norm(OrdemProducao.codigo_op).contains(norm_q, autoescape=True),
+                func.gfer_norm(Estacao.nome).contains(norm_q, autoescape=True),
+                func.gfer_norm(Locacao.armario).contains(norm_q, autoescape=True),
+                func.gfer_norm(Locacao.gaveta).contains(norm_q, autoescape=True),
+                func.gfer_norm(Locacao.posicao).contains(norm_q, autoescape=True),
+                func.gfer_norm(locacao_combinada).contains(norm_q, autoescape=True),
+                func.gfer_norm(FerramentaInsumo.codigo_kardex).contains(norm_q, autoescape=True),
+                func.gfer_norm(FerramentaInsumo.numero).contains(norm_q, autoescape=True),
+                func.gfer_norm(FerramentaInsumo.codigo_ve).contains(norm_q, autoescape=True),
+                func.gfer_norm(FerramentaInsumo.medida_oring).contains(norm_q, autoescape=True),
+                func.gfer_norm(FerramentaInsumo.descricao).contains(norm_q, autoescape=True),
+            )
+        )
+        .order_by(FerramentaInsumo.id)
+        .offset(offset)
+        .limit(limit)
+    )
+    return list(db.scalars(stmt).unique().all())
+
+
+def get_item_by_id(db: Session, item_id: int) -> FerramentaInsumo | None:
+    """Retorna um item pelo ID carregando seus relacionamentos opcionais."""
+    stmt = (
+        select(FerramentaInsumo)
+        .options(
+            joinedload(FerramentaInsumo.ordem_producao),
+            joinedload(FerramentaInsumo.estacao),
+            joinedload(FerramentaInsumo.locacao),
+            joinedload(FerramentaInsumo.ficha_tecnica),
+        )
+        .where(FerramentaInsumo.id == item_id)
+    )
+    return db.scalars(stmt).unique().first()
+
+
+def _base_item_dict(item: FerramentaInsumo) -> dict:
+    locacao_obj = (
+        LocacaoResponse(
+            armario=item.locacao.armario,
+            gaveta=item.locacao.gaveta,
+            posicao=item.locacao.posicao,
+        )
+        if item.locacao is not None
+        else None
+    )
+    ficha = item.ficha_tecnica
+
+    return {
+        "id": item.id,
+        "codigo_kardex": item.codigo_kardex,
+        "numero": item.numero,
+        "codigo_ve": item.codigo_ve,
+        "medida_oring": item.medida_oring,
+        "descricao": item.descricao,
+        "op": item.ordem_producao.codigo_op if item.ordem_producao is not None else None,
+        "estacao": item.estacao.nome if item.estacao is not None else None,
+        "locacao": locacao_obj,
+        "quantidade_padrao": ficha.quantidade_padrao if ficha is not None else None,
+        "status_disponibilidade": item.status_disponibilidade or "Disponível",
+        "imagem_url": ficha.imagem_url if ficha is not None else None,
+    }
+
+
+def serialize_item(item: FerramentaInsumo) -> ItemResponse:
+    """Serializa um item para o contrato JSON padrão tratando relacionamentos nulos."""
+    return ItemResponse(**_base_item_dict(item))
+
+
+def serialize_item_detalhe(item: FerramentaInsumo) -> ItemDetalheResponse:
+    """Serializa os detalhes completos e ficha técnica do item tratando relacionamentos nulos."""
+    data = _base_item_dict(item)
+    data["observacoes_tecnicas"] = (
+        item.ficha_tecnica.observacoes_tecnicas
+        if item.ficha_tecnica is not None
+        else None
+    )
+    return ItemDetalheResponse(**data)
