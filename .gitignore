@@ -1,0 +1,29 @@
+# Ambientes virtuais Python
+venv/
+.venv/
+env/
+
+# Cache e compilados Python
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Variáveis de ambiente e segredos
+.env
+.env.*
+
+# Banco de dados local e temporários
+*.db
+*.sqlite3
+*.log
+*.tmp
+*~
+
+# Sistema operacional (Linux) e editores
+.directory
+.Trash-*
+.vscode/
+.idea/
