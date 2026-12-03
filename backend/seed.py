@@ -18,10 +18,10 @@ import sys
 from pathlib import Path
 
 try:
-    from .database import Base, SessionLocal, engine
+    from .database import Base, SessionLocal, engine, init_db
     from .models import Estacao, FerramentaInsumo, FichaTecnica, Locacao, OrdemProducao
 except ImportError:
-    from database import Base, SessionLocal, engine
+    from database import Base, SessionLocal, engine, init_db
     from models import Estacao, FerramentaInsumo, FichaTecnica, Locacao, OrdemProducao
 
 from sqlalchemy import func, select
@@ -156,7 +156,7 @@ def main(argv: list[str] | None = None) -> int:
 
     if not args.manter:
         Base.metadata.drop_all(bind=engine)
-    Base.metadata.create_all(bind=engine)
+    init_db(engine)
 
     with SessionLocal() as db:
         existentes = db.scalar(select(func.count()).select_from(FerramentaInsumo))

@@ -1,4 +1,4 @@
-from sqlalchemy import Column, ForeignKey, Integer, String, Text
+from sqlalchemy import Column, DateTime, ForeignKey, Integer, String, Text, func
 from sqlalchemy.orm import relationship
 
 try:
@@ -52,6 +52,11 @@ class FerramentaInsumo(Base):
         nullable=False,
         default="Disponível",
     )
+    ultima_atualizacao = Column(
+        DateTime,
+        nullable=True,
+        onupdate=func.now(),
+    )
 
     locacao_id = Column(
         Integer,
@@ -78,6 +83,11 @@ class FerramentaInsumo(Base):
         uselist=False,
         cascade="all, delete-orphan",
     )
+    divergencias = relationship(
+        "RegistroDivergencia",
+        back_populates="ferramenta",
+        cascade="all, delete-orphan",
+    )
 
 
 class FichaTecnica(Base):
@@ -95,3 +105,42 @@ class FichaTecnica(Base):
     imagem_url = Column(String(500), nullable=True)
 
     ferramenta = relationship("FerramentaInsumo", back_populates="ficha_tecnica")
+
+
+class Usuario(Base):
+    __tablename__ = "usuarios"
+
+    id = Column(Integer, primary_key=True, index=True)
+    nome = Column(String(100), nullable=False)
+    matricula = Column(String(50), unique=True, index=True, nullable=True)
+    perfil = Column(String(50), nullable=True, default="Operador")
+
+    divergencias = relationship("RegistroDivergencia", back_populates="usuario")
+
+
+class RegistroDivergencia(Base):
+    __tablename__ = "registros_divergencias"
+
+    id = Column(Integer, primary_key=True, index=True)
+    valor_anterior = Column(String(150), nullable=True)
+    valor_novo = Column(String(150), nullable=False)
+    data_resolucao = Column(
+        DateTime,
+        nullable=False,
+        server_default=func.now(),
+    )
+    ferramenta_id = Column(
+        Integer,
+        ForeignKey("ferramentas_insumos.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    usuario_id = Column(
+        Integer,
+        ForeignKey("usuarios.id", ondelete="SET NULL"),
+        nullable=True,
+        index=True,
+    )
+
+    ferramenta = relationship("FerramentaInsumo", back_populates="divergencias")
+    usuario = relationship("Usuario", back_populates="divergencias")

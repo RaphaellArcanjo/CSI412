@@ -2,7 +2,7 @@ import sys
 from pathlib import Path
 from typing import Generator
 
-from sqlalchemy import create_engine, event
+from sqlalchemy import create_engine, event, inspect, text
 from sqlalchemy.engine import Engine
 from sqlalchemy.orm import Session, declarative_base, sessionmaker
 
@@ -37,8 +37,25 @@ def get_db() -> Generator[Session, None, None]:
         db.close()
 
 
-def init_db() -> None:
-    """Importa os modelos e cria todas as tabelas no banco SQLite."""
+def _garantir_colunas_incremento2(bind_engine: Engine) -> None:
+    """Adiciona colunas novas em bancos SQLite já existentes sem apagar dados."""
+    inspector = inspect(bind_engine)
+    if not inspector.has_table("ferramentas_insumos"):
+        return
+
+    colunas = {col["name"] for col in inspector.get_columns("ferramentas_insumos")}
+    if "ultima_atualizacao" not in colunas:
+        with bind_engine.begin() as conn:
+            conn.execute(
+                text(
+                    "ALTER TABLE ferramentas_insumos "
+                    "ADD COLUMN ultima_atualizacao DATETIME"
+                )
+            )
+
+
+def init_db(bind_engine: Engine = engine) -> None:
+    """Importa os modelos, cria tabelas faltantes e garante compatibilidade do esquema."""
     if __name__ == "__main__":
         sys.modules.setdefault("database", sys.modules[__name__])
 
@@ -47,7 +64,8 @@ def init_db() -> None:
     except ImportError:
         import models  # noqa: F401
 
-    Base.metadata.create_all(bind=engine)
+    Base.metadata.create_all(bind=bind_engine)
+    _garantir_colunas_incremento2(bind_engine)
 
 
 if __name__ == "__main__":

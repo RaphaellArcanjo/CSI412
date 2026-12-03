@@ -6,6 +6,14 @@ from sqlalchemy.orm import Session
 
 try:
     from .database import get_db, init_db
+    from .locacao import (
+        LocacaoUpdateRequest,
+        LocacaoUpdateResponse,
+        RegistroDivergenciaResponse,
+        atualizar_coordenada,
+        formatar_endereco,  # noqa: F401
+        listar_divergencias_item,
+    )
     from .search import (
         ItemDetalheResponse,
         ItemResponse,
@@ -16,6 +24,14 @@ try:
     )
 except ImportError:
     from database import get_db, init_db
+    from locacao import (
+        LocacaoUpdateRequest,
+        LocacaoUpdateResponse,
+        RegistroDivergenciaResponse,
+        atualizar_coordenada,
+        formatar_endereco,  # noqa: F401
+        listar_divergencias_item,
+    )
     from search import (
         ItemDetalheResponse,
         ItemResponse,
@@ -82,3 +98,38 @@ def obter_item_detalhe(
     if item is None:
         raise HTTPException(status_code=404, detail="Item não encontrado.")
     return serialize_item_detalhe(item)
+
+
+@app.patch(
+    "/api/itens/{item_id}/locacao",
+    response_model=LocacaoUpdateResponse,
+    tags=["Locação e Divergências (UC02)"],
+)
+def atualizar_locacao_item(
+    item_id: int,
+    dados: LocacaoUpdateRequest,
+    db: Session = Depends(get_db),
+) -> LocacaoUpdateResponse:
+    """Esqueleto de atualização de locação física (UC02) e registro de divergência."""
+    # TODO (Incremento 2 - UC02): concluir validação de coordenadas e persistência no banco.
+    resultado = atualizar_coordenada(db=db, item_id=item_id, dados=dados)
+    if resultado is None:
+        raise HTTPException(status_code=404, detail="Item não encontrado.")
+    return resultado
+
+
+@app.get(
+    "/api/itens/{item_id}/divergencias",
+    response_model=list[RegistroDivergenciaResponse],
+    tags=["Locação e Divergências (UC02)"],
+)
+def obter_divergencias_item(
+    item_id: int,
+    db: Session = Depends(get_db),
+) -> list[RegistroDivergenciaResponse]:
+    """Esqueleto de consulta do histórico de divergências de locação de um item."""
+    # TODO (Incremento 2): consultar histórico persistido em RegistroDivergencia.
+    divergencias = listar_divergencias_item(db=db, item_id=item_id)
+    if divergencias is None:
+        raise HTTPException(status_code=404, detail="Item não encontrado.")
+    return divergencias
