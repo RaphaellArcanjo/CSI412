@@ -7,8 +7,11 @@ from sqlalchemy.orm import Session
 try:
     from .database import get_db, init_db
     from .locacao import (
+        ErroValidacaoLocacao,
         LocacaoUpdateRequest,
         LocacaoUpdateResponse,
+        PermissaoNegadaError,
+        RecursoNaoEncontradoError,
         RegistroDivergenciaResponse,
         atualizar_coordenada,
         formatar_endereco,  # noqa: F401
@@ -25,8 +28,11 @@ try:
 except ImportError:
     from database import get_db, init_db
     from locacao import (
+        ErroValidacaoLocacao,
         LocacaoUpdateRequest,
         LocacaoUpdateResponse,
+        PermissaoNegadaError,
+        RecursoNaoEncontradoError,
         RegistroDivergenciaResponse,
         atualizar_coordenada,
         formatar_endereco,  # noqa: F401
@@ -50,8 +56,11 @@ async def lifespan(_app: FastAPI):
 
 app = FastAPI(
     title="Consultor de Ferramentas GFER - API",
-    description="API de busca normalizada (UC01) e consulta de ficha técnica de ferramentas e insumos.",
-    version="1.0.0",
+    description=(
+        "API de busca normalizada (UC01), ficha técnica e atualização de "
+        "locação com registro de divergências (UC02) usando dados fictícios."
+    ),
+    version="2.0.0",
     lifespan=lifespan,
 )
 
@@ -101,35 +110,37 @@ def obter_item_detalhe(
 
 
 @app.patch(
-    "/api/itens/{item_id}/locacao",
+    "/api/itens/{id}/locacao",
     response_model=LocacaoUpdateResponse,
     tags=["Locação e Divergências (UC02)"],
 )
 def atualizar_locacao_item(
-    item_id: int,
+    id: int,
     dados: LocacaoUpdateRequest,
     db: Session = Depends(get_db),
 ) -> LocacaoUpdateResponse:
-    """Esqueleto de atualização de locação física (UC02) e registro de divergência."""
-    # TODO (Incremento 2 - UC02): concluir validação de coordenadas e persistência no banco.
-    resultado = atualizar_coordenada(ferramenta_id=item_id, dados=dados, db=db)
-    if resultado is None:
-        raise HTTPException(status_code=404, detail="Item não encontrado.")
-    return resultado
+    """Atualiza a locação física de uma ferramenta (UC02) e registra divergência opcionalmente."""
+    try:
+        return atualizar_coordenada(ferramenta_id=id, dados=dados, db=db)
+    except RecursoNaoEncontradoError as erro:
+        raise HTTPException(status_code=404, detail=str(erro)) from erro
+    except PermissaoNegadaError as erro:
+        raise HTTPException(status_code=403, detail=str(erro)) from erro
+    except ErroValidacaoLocacao as erro:
+        raise HTTPException(status_code=400, detail=str(erro)) from erro
 
 
 @app.get(
-    "/api/itens/{item_id}/divergencias",
+    "/api/itens/{id}/divergencias",
     response_model=list[RegistroDivergenciaResponse],
     tags=["Locação e Divergências (UC02)"],
 )
 def obter_divergencias_item(
-    item_id: int,
+    id: int,
     db: Session = Depends(get_db),
 ) -> list[RegistroDivergenciaResponse]:
-    """Esqueleto de consulta do histórico de divergências de locação de um item."""
-    # TODO (Incremento 2): consultar histórico persistido em RegistroDivergencia.
-    divergencias = listar_divergencias(ferramenta_id=item_id, db=db)
-    if divergencias is None:
-        raise HTTPException(status_code=404, detail="Item não encontrado.")
-    return divergencias
+    """Retorna o histórico de divergências de locação registradas para um item."""
+    try:
+        return listar_divergencias(ferramenta_id=id, db=db)
+    except RecursoNaoEncontradoError as erro:
+        raise HTTPException(status_code=404, detail=str(erro)) from erro

@@ -8,9 +8,9 @@ e a listagem histórica de divergências por item (``listar_divergencias``).
 
 from contextlib import contextmanager
 from datetime import datetime, timezone
-from typing import Iterator
+from typing import Any, Iterator
 
-from pydantic import BaseModel
+from pydantic import BaseModel, model_validator
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -65,12 +65,30 @@ class ItemLocacaoResponse(ItemResponse):
     ultima_atualizacao: str | None = None
 
 
-class LocacaoUpdateRequest(BaseModel):
+class CoordenadasLocacaoInput(BaseModel):
     armario: str
     gaveta: str
     posicao: str
+
+
+class LocacaoUpdateRequest(BaseModel):
     usuario_id: int
+    locacao: CoordenadasLocacaoInput
     registrar_divergencia: bool = False
+
+    @model_validator(mode="before")
+    @classmethod
+    def _aceitar_coordenadas_planas(cls, dados: Any) -> Any:
+        if isinstance(dados, dict) and "locacao" not in dados:
+            if all(campo in dados for campo in ("armario", "gaveta", "posicao")):
+                copia = dict(dados)
+                copia["locacao"] = {
+                    "armario": copia.pop("armario"),
+                    "gaveta": copia.pop("gaveta"),
+                    "posicao": copia.pop("posicao"),
+                }
+                return copia
+        return dados
 
 
 class RegistroDivergenciaResponse(BaseModel):
@@ -203,9 +221,9 @@ def atualizar_coordenada(
        os dados completos da divergência (incluindo ``usuario_nome``); caso contrário, ``None``.
     """
     if dados is not None:
-        armario = dados.armario
-        gaveta = dados.gaveta
-        posicao = dados.posicao
+        armario = dados.locacao.armario
+        gaveta = dados.locacao.gaveta
+        posicao = dados.locacao.posicao
         usuario_id = dados.usuario_id
         registrar_divergencia = dados.registrar_divergencia
 
