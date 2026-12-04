@@ -9,6 +9,33 @@ const campo = document.getElementById("campo-busca");
 const statusEl = document.getElementById("status-busca");
 const lista = document.getElementById("lista-resultados");
 
+/* ---------- Perfil (Incremento 2) ---------- */
+
+// Usuários fictícios do seed. O usuario_id vai no PATCH de locação;
+// o backend é quem valida de verdade se o perfil é Ferramenteiro.
+const PERFIS = {
+  consulta: { usuario_id: 2, nome: "Usuário de Consulta" },
+  ferramenteiro: { usuario_id: 1, nome: "Ferramenteiro" },
+};
+
+const seletorPerfil = document.getElementById("seletor-perfil");
+
+function perfilAtual() {
+  return PERFIS[seletorPerfil.value] ? seletorPerfil.value : "consulta";
+}
+
+function aplicarPerfil() {
+  document.body.classList.toggle("perfil-ferramenteiro", perfilAtual() === "ferramenteiro");
+  try { localStorage.setItem("gfer-perfil", perfilAtual()); } catch { /* sem localStorage */ }
+}
+
+try {
+  const salvo = localStorage.getItem("gfer-perfil");
+  if (PERFIS[salvo]) seletorPerfil.value = salvo;
+} catch { /* sem localStorage */ }
+aplicarPerfil();
+seletorPerfil.addEventListener("change", aplicarPerfil);
+
 let controladorAtual = null; // cancela a busca anterior se o usuário digitar de novo
 let timerDigitacao = null;
 

@@ -42,6 +42,24 @@ img { max-width: 100%; display: block; }
 .topo__titulo span { opacity: .8; }
 .topo__sub { margin: 2px 0 0; font-size: .8rem; opacity: .8; }
 
+/* Seletor de perfil (Incremento 2) */
+.perfil { display: flex; align-items: center; gap: 8px; margin-top: 10px; font-size: .85rem; }
+.perfil__rotulo { opacity: .85; }
+.perfil__select {
+  font: inherit;
+  padding: 6px 10px;
+  border: 1px solid rgba(255, 255, 255, .4);
+  border-radius: 8px;
+  background: rgba(255, 255, 255, .12);
+  color: #fff;
+  max-width: 100%;
+}
+.perfil__select option { color: var(--text); background: var(--surface); }
+
+/* Ações só para Ferramenteiro: escondidas para o Usuário de Consulta */
+.so-ferramenteiro { display: none; }
+body.perfil-ferramenteiro .so-ferramenteiro { display: revert; }
+
 /* ---------- Busca ---------- */
 .busca { margin: 20px 0 8px; }
 .busca__label { display: block; font-size: .85rem; color: var(--muted); margin-bottom: 6px; }
