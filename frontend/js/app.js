@@ -202,6 +202,7 @@ function montarFicha(item) {
     ["OP", item.op],
     ["Estação", item.estacao],
     ["Status", item.status_disponibilidade],
+    ["Última atualização", formatarDataHora(item.ultima_atualizacao) || "Sem registro"],
   ]
     .filter(([, valor]) => valor)
     .forEach(([rotulo, valor]) => dados.append(el("dt", null, rotulo), el("dd", null, valor)));
@@ -211,6 +212,59 @@ function montarFicha(item) {
     ficha.append(el("p", "ficha__obs", item.observacoes_tecnicas));
   }
   return ficha;
+}
+
+/* ---------- Última atualização e divergências ---------- */
+
+// "2026-12-03T14:30:00Z" -> "03/12/2026 11:30" (no fuso do navegador)
+function formatarDataHora(iso) {
+  if (!iso) return null;
+  const data = new Date(iso);
+  if (Number.isNaN(data.getTime())) return iso;
+  return data.toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" });
+}
+
+function montarHistorico(divergencias) {
+  const secao = el("section", "historico");
+  secao.append(el("h3", "historico__titulo", "Divergências de locação resolvidas"));
+
+  if (divergencias === null) {
+    secao.append(el("p", "historico__vazio", "Histórico indisponível no momento."));
+    return secao;
+  }
+  if (divergencias.length === 0) {
+    secao.append(el("p", "historico__vazio", "Nenhuma divergência registrada para este item."));
+    return secao;
+  }
+
+  const ul = el("ul", "historico__lista");
+  divergencias.forEach((d) => {
+    const li = el("li", "historico__item");
+    const troca = el("span", "historico__troca");
+    troca.append(
+      el("span", "locacao", d.valor_anterior || "—"),
+      " → ",
+      el("span", "locacao", d.valor_novo),
+    );
+    const meta = [formatarDataHora(d.data_resolucao), d.usuario_nome && `por ${d.usuario_nome}`]
+      .filter(Boolean).join(" · ");
+    li.append(troca, el("span", "historico__meta", meta));
+    ul.append(li);
+  });
+  secao.append(ul);
+  return secao;
+}
+
+// Falha no histórico não impede a ficha de abrir: retorna null
+async function carregarDivergencias(id) {
+  try {
+    const resposta = await fetch(`${API_BASE}/api/itens/${encodeURIComponent(id)}/divergencias`);
+    if (!resposta.ok) throw new Error(`HTTP ${resposta.status}`);
+    return await resposta.json();
+  } catch (erro) {
+    console.error(erro);
+    return null;
+  }
 }
 
 /* ---------- Editar locação (UC02, só Ferramenteiro) ---------- */
@@ -354,11 +408,16 @@ async function abrirFicha(id, mensagemSucesso) {
   }
 
   try {
-    const resposta = await fetch(`${API_BASE}/itens/${encodeURIComponent(id)}/ficha`);
+    // Ficha e histórico são buscados ao mesmo tempo
+    const [resposta, divergencias] = await Promise.all([
+      fetch(`${API_BASE}/itens/${encodeURIComponent(id)}/ficha`),
+      carregarDivergencias(id),
+    ]);
     if (resposta.status === 404) throw new Error("Item não encontrado.");
     if (!resposta.ok) throw new Error(`HTTP ${resposta.status}`);
     const item = await resposta.json();
     const ficha = montarFicha(item);
+    ficha.append(montarHistorico(divergencias));
     if (mensagemSucesso) {
       const aviso = el("p", "mensagem mensagem--ok", mensagemSucesso);
       aviso.setAttribute("role", "status");
