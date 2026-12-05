@@ -1,5 +1,17 @@
 {
-  "aviso": "DADOS 100% FICTICIOS para o Incremento 1 do Consultor de Ferramentas GFER. Nenhum codigo, OP, estacao, locacao ou descricao corresponde a dado real da empresa.",
+  "aviso": "DADOS 100% FICTICIOS para os Incrementos 1 e 2 do Consultor de Ferramentas GFER. Nenhum codigo, OP, estacao, locacao, descricao, usuario ou divergencia corresponde a dado real da empresa.",
+  "usuarios": [
+    {"id": 1, "nome": "Ferramenteiro Teste", "matricula": "FER-0001", "perfil": "Ferramenteiro"},
+    {"id": 2, "nome": "Usuário de Consulta Teste", "matricula": "CON-0001", "perfil": "Usuário de Consulta"},
+    {"id": 3, "nome": "Ferramenteiro Apoio", "matricula": "FER-0002", "perfil": "Ferramenteiro"}
+  ],
+  "divergencias": [
+    {"id": 1, "ferramenta_id": 1, "usuario_id": 1, "valor_anterior": "A1-G02-P05", "valor_novo": "A1-G03-P05", "data_resolucao": "2026-11-18T13:20:00Z"},
+    {"id": 2, "ferramenta_id": 8, "usuario_id": 3, "valor_anterior": "A3-G05-P01", "valor_novo": "A3-G05-P11", "data_resolucao": "2026-11-19T09:05:00Z"},
+    {"id": 3, "ferramenta_id": 13, "usuario_id": 1, "valor_anterior": "A4-G02-P02", "valor_novo": "A4-G01-P09", "data_resolucao": "2026-11-21T16:40:00Z"},
+    {"id": 4, "ferramenta_id": 13, "usuario_id": 3, "valor_anterior": "A4-G01-P09", "valor_novo": "A4-G01-P02", "data_resolucao": "2026-11-25T08:10:00Z"},
+    {"id": 5, "ferramenta_id": 17, "usuario_id": 1, "valor_anterior": "A4-G05-P03", "valor_novo": "A4-G06-P03", "data_resolucao": "2026-11-26T11:30:00Z"}
+  ],
   "itens": [
     {
       "id": 1,
@@ -14,6 +26,7 @@
       "quantidade_padrao": 10,
       "status_disponibilidade": "Disponível",
       "imagem_url": "/img/placeholder.svg",
+      "ultima_atualizacao": "2026-11-18T13:20:00Z",
       "observacoes_tecnicas": "Usar em acabamento de aço carbono. Trocar a aresta ao primeiro sinal de lascamento."
     },
     {
@@ -29,6 +42,7 @@
       "quantidade_padrao": 10,
       "status_disponibilidade": "Disponível",
       "imagem_url": "/img/placeholder.svg",
+      "ultima_atualizacao": "2026-11-10T08:00:00Z",
       "observacoes_tecnicas": "Compatível com o cabeçote fresador fictício CF-40."
     },
     {
@@ -44,6 +58,7 @@
       "quantidade_padrao": 5,
       "status_disponibilidade": "Disponível",
       "imagem_url": "/img/placeholder.svg",
+      "ultima_atualizacao": "2026-11-10T08:15:00Z",
       "observacoes_tecnicas": "Pré-furo para rosca M10. Utilizar fluido refrigerante."
     },
     {
@@ -59,6 +74,7 @@
       "quantidade_padrao": 5,
       "status_disponibilidade": "Indisponível",
       "imagem_url": "/img/placeholder.svg",
+      "ultima_atualizacao": "2026-11-12T14:30:00Z",
       "observacoes_tecnicas": "Item em falta no armário. Solicitar ao almoxarifado fictício."
     },
     {
@@ -74,6 +90,7 @@
       "quantidade_padrao": 1,
       "status_disponibilidade": "Disponível",
       "imagem_url": "/img/placeholder.svg",
+      "ultima_atualizacao": "2026-11-11T09:00:00Z",
       "observacoes_tecnicas": "Fixar em mandril hidráulico. Balanço máximo de 30 mm."
     },
     {
@@ -89,6 +106,7 @@
       "quantidade_padrao": 1,
       "status_disponibilidade": "Em reposição",
       "imagem_url": "/img/placeholder.svg",
+      "ultima_atualizacao": "2026-11-13T10:45:00Z",
       "observacoes_tecnicas": "Indicada para acabamento de superfícies 3D."
     },
     {
@@ -104,6 +122,7 @@
       "quantidade_padrao": 20,
       "status_disponibilidade": "Disponível",
       "imagem_url": "/img/placeholder.svg",
+      "ultima_atualizacao": "2026-11-14T07:50:00Z",
       "observacoes_tecnicas": "Lubrificar com graxa de silicone antes da montagem."
     },
     {
@@ -119,6 +138,7 @@
       "quantidade_padrao": 20,
       "status_disponibilidade": "Disponível",
       "imagem_url": "/img/placeholder.svg",
+      "ultima_atualizacao": "2026-11-19T09:05:00Z",
       "observacoes_tecnicas": "Resistente a óleo e alta temperatura (até 200 °C)."
     },
     {
@@ -134,6 +154,7 @@
       "quantidade_padrao": 10,
       "status_disponibilidade": "Indisponível",
       "imagem_url": "/img/placeholder.svg",
+      "ultima_atualizacao": "2026-11-15T15:10:00Z",
       "observacoes_tecnicas": "Kit com 10 unidades. Conferir a medida antes de retirar."
     },
     {
@@ -149,6 +170,7 @@
       "quantidade_padrao": 5,
       "status_disponibilidade": "Disponível",
       "imagem_url": "/img/placeholder.svg",
+      "ultima_atualizacao": "2026-11-11T11:20:00Z",
       "observacoes_tecnicas": "Pré-furo de 6,8 mm. Usar óleo de corte para roscamento."
     },
     {
@@ -164,6 +186,7 @@
       "quantidade_padrao": 1,
       "status_disponibilidade": "Disponível",
       "imagem_url": "/img/placeholder.svg",
+      "ultima_atualizacao": "2026-11-16T13:00:00Z",
       "observacoes_tecnicas": "Usar com desandador de cossinete Ø 38 mm."
     },
     {
@@ -179,6 +202,7 @@
       "quantidade_padrao": 1,
       "status_disponibilidade": "Disponível",
       "imagem_url": "/img/placeholder.svg",
+      "ultima_atualizacao": "2026-11-17T08:40:00Z",
       "observacoes_tecnicas": "Fazer teste de som antes da montagem. Rotação máxima indicada no rótulo."
     },
     {
@@ -194,6 +218,7 @@
       "quantidade_padrao": 10,
       "status_disponibilidade": "Em reposição",
       "imagem_url": "/img/placeholder.svg",
+      "ultima_atualizacao": "2026-11-25T08:10:00Z",
       "observacoes_tecnicas": "Uso em esmerilhadeira angular com proteção instalada."
     },
     {
@@ -209,6 +234,7 @@
       "quantidade_padrao": 5,
       "status_disponibilidade": "Disponível",
       "imagem_url": "/img/placeholder.svg",
+      "ultima_atualizacao": "2026-11-17T16:25:00Z",
       "observacoes_tecnicas": "Substituir em conjunto com o anel raspador."
     },
     {
@@ -224,6 +250,7 @@
       "quantidade_padrao": 1,
       "status_disponibilidade": "Disponível",
       "imagem_url": "/img/placeholder.svg",
+      "ultima_atualizacao": "2026-11-20T10:00:00Z",
       "observacoes_tecnicas": "Item de uso geral, sem OP vinculada."
     },
     {
@@ -239,6 +266,7 @@
       "quantidade_padrao": 1,
       "status_disponibilidade": "Disponível",
       "imagem_url": "/img/placeholder.svg",
+      "ultima_atualizacao": "2026-11-22T09:30:00Z",
       "observacoes_tecnicas": "Zerar antes de cada medição. Devolver no estojo."
     },
     {
@@ -254,6 +282,7 @@
       "quantidade_padrao": 1,
       "status_disponibilidade": "Indisponível",
       "imagem_url": "/img/placeholder.svg",
+      "ultima_atualizacao": "2026-11-26T11:30:00Z",
       "observacoes_tecnicas": "Em calibração externa (fictícia)."
     },
     {
@@ -269,6 +298,7 @@
       "quantidade_padrao": 1,
       "status_disponibilidade": "Disponível",
       "imagem_url": "/img/placeholder.svg",
+      "ultima_atualizacao": "2026-11-24T14:05:00Z",
       "observacoes_tecnicas": "Compatível com o inserto KDX-1020."
     }
   ]

@@ -148,10 +148,16 @@ def test_item_sem_op_nao_quebra_a_busca(client):
     assert resultado[0]["op"] is None
 
 
+def coordenadas(locacao: dict) -> dict:
+    """Só armário/gaveta/posição (o Incremento 2 acrescenta ``endereco_formatado``)."""
+    return {k: locacao[k] for k in ("armario", "gaveta", "posicao")}
+
+
 def test_resultado_segue_contrato_json(client):
     item = buscar(client, "KDX-1020")[0]
-    assert set(item) == CAMPOS_CONTRATO
-    assert item["locacao"] == {"armario": "A1", "gaveta": "G03", "posicao": "P05"}
+    # Contrato do Incremento 1 continua presente (o Incremento 2 só acrescenta campos).
+    assert CAMPOS_CONTRATO <= set(item)
+    assert coordenadas(item["locacao"]) == {"armario": "A1", "gaveta": "G03", "posicao": "P05"}
     assert item["status_disponibilidade"] == "Disponível"
 
 
@@ -180,7 +186,7 @@ def test_ficha_tecnica_completa(client):
     resp = client.get("/itens/1/ficha")
     assert resp.status_code == 200
     ficha = resp.json()
-    assert ficha["locacao"] == {"armario": "A1", "gaveta": "G03", "posicao": "P05"}
+    assert coordenadas(ficha["locacao"]) == {"armario": "A1", "gaveta": "G03", "posicao": "P05"}
     assert ficha["quantidade_padrao"] == 10
     assert ficha["descricao"].startswith("Inserto de torneamento")
     assert ficha["imagem_url"]
