@@ -37,21 +37,48 @@ def get_db() -> Generator[Session, None, None]:
         db.close()
 
 
-def _garantir_colunas_incremento2(bind_engine: Engine) -> None:
+_COLUNAS_COMPATIBILIDADE: dict[str, tuple[tuple[str, str], ...]] = {
+    "ferramentas_insumos": (
+        ("ultima_atualizacao", "DATETIME"),
+        ("tipo_item", "VARCHAR(50)"),
+    ),
+    "fichas_tecnicas": (
+        ("especificacoes_medidas", "TEXT"),
+        ("url_imagem_ilustrativa", "VARCHAR(500)"),
+        ("observacoes_preparacao", "TEXT"),
+    ),
+    "registros_divergencias": (
+        ("observacao", "TEXT"),
+    ),
+}
+
+
+def _garantir_colunas_compativeis(bind_engine: Engine) -> None:
     """Adiciona colunas novas em bancos SQLite já existentes sem apagar dados."""
     inspector = inspect(bind_engine)
-    if not inspector.has_table("ferramentas_insumos"):
-        return
+    for tabela, colunas_novas in _COLUNAS_COMPATIBILIDADE.items():
+        if not inspector.has_table(tabela):
+            continue
 
-    colunas = {col["name"] for col in inspector.get_columns("ferramentas_insumos")}
-    if "ultima_atualizacao" not in colunas:
+        existentes = {col["name"] for col in inspector.get_columns(tabela)}
+        faltantes = [
+            (nome, tipo_sql)
+            for nome, tipo_sql in colunas_novas
+            if nome not in existentes
+        ]
+        if not faltantes:
+            continue
+
         with bind_engine.begin() as conn:
-            conn.execute(
-                text(
-                    "ALTER TABLE ferramentas_insumos "
-                    "ADD COLUMN ultima_atualizacao DATETIME"
+            for nome, tipo_sql in faltantes:
+                conn.execute(
+                    text(f"ALTER TABLE {tabela} ADD COLUMN {nome} {tipo_sql}")
                 )
-            )
+
+
+def _garantir_colunas_incremento2(bind_engine: Engine) -> None:
+    """Alias mantido por compatibilidade com chamadas anteriores."""
+    _garantir_colunas_compativeis(bind_engine)
 
 
 def init_db(bind_engine: Engine = engine) -> None:
@@ -65,7 +92,7 @@ def init_db(bind_engine: Engine = engine) -> None:
         import models  # noqa: F401
 
     Base.metadata.create_all(bind=bind_engine)
-    _garantir_colunas_incremento2(bind_engine)
+    _garantir_colunas_compativeis(bind_engine)
 
 
 if __name__ == "__main__":

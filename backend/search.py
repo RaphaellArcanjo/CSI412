@@ -19,6 +19,12 @@ class LocacaoResponse(BaseModel):
     endereco_formatado: str
 
 
+class FichaTecnicaResponse(BaseModel):
+    especificacoes_medidas: str | None = None
+    url_imagem_ilustrativa: str | None = None
+    observacoes_preparacao: str | None = None
+
+
 class ItemResponse(BaseModel):
     id: int
     codigo_kardex: str | None = None
@@ -26,12 +32,14 @@ class ItemResponse(BaseModel):
     codigo_ve: str | None = None
     medida_oring: str | None = None
     descricao: str
+    tipo_item: str | None = None
     op: str | None = None
     estacao: str | None = None
     locacao: LocacaoResponse | None = None
     quantidade_padrao: int | None = None
     status_disponibilidade: str
     imagem_url: str | None = None
+    ficha_tecnica: FichaTecnicaResponse | None = None
     ultima_atualizacao: str | None = None
 
 
@@ -183,6 +191,20 @@ def _base_item_dict(item: FerramentaInsumo) -> dict:
         locacao_obj = None
 
     ficha = item.ficha_tecnica
+    imagem_url = (
+        (ficha.imagem_url or ficha.url_imagem_ilustrativa)
+        if ficha is not None
+        else None
+    )
+    ficha_obj = (
+        FichaTecnicaResponse(
+            especificacoes_medidas=ficha.especificacoes_medidas,
+            url_imagem_ilustrativa=ficha.url_imagem_ilustrativa or ficha.imagem_url,
+            observacoes_preparacao=ficha.observacoes_preparacao or ficha.observacoes_tecnicas,
+        )
+        if ficha is not None
+        else None
+    )
 
     return {
         "id": item.id,
@@ -191,12 +213,14 @@ def _base_item_dict(item: FerramentaInsumo) -> dict:
         "codigo_ve": item.codigo_ve,
         "medida_oring": item.medida_oring,
         "descricao": item.descricao,
+        "tipo_item": item.tipo_item,
         "op": item.ordem_producao.codigo_op if item.ordem_producao is not None else None,
         "estacao": item.estacao.nome if item.estacao is not None else None,
         "locacao": locacao_obj,
         "quantidade_padrao": ficha.quantidade_padrao if ficha is not None else None,
         "status_disponibilidade": item.status_disponibilidade or "Disponível",
-        "imagem_url": ficha.imagem_url if ficha is not None else None,
+        "imagem_url": imagem_url,
+        "ficha_tecnica": ficha_obj,
         "ultima_atualizacao": _formatar_timestamp_utc(item.ultima_atualizacao),
     }
 
@@ -210,7 +234,10 @@ def serialize_item_detalhe(item: FerramentaInsumo) -> ItemDetalheResponse:
     """Serializa os detalhes completos e ficha técnica do item tratando relacionamentos nulos."""
     data = _base_item_dict(item)
     data["observacoes_tecnicas"] = (
-        item.ficha_tecnica.observacoes_tecnicas
+        (
+            item.ficha_tecnica.observacoes_tecnicas
+            or item.ficha_tecnica.observacoes_preparacao
+        )
         if item.ficha_tecnica is not None
         else None
     )
