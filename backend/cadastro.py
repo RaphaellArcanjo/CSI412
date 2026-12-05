@@ -1,27 +1,100 @@
-"""Schemas Pydantic e serialização para o cadastro de ferramentas/insumos (POST /api/itens).
+"""Domínio, schemas Pydantic e persistência transacional do cadastro de itens (UC03 - POST /api/itens).
 
-Parte 1: define os contratos de entrada e saída (``ItemCadastroRequest``,
-``LocacaoCadastroInput``, ``FichaTecnicaCadastroInput``, ``DivergenciaCadastroInput``,
-``DivergenciaCadastroResponse`` e ``ItemCadastroResponse``) e os serializadores
-compatíveis com o UC01 e o UC02 existentes.
+Parte 1 + Parte 2:
+- Contratos JSON alinhados ao ``POST /api/itens`` (request e response ``201 Created``).
+- Normalização e validação de domínio (campos obrigatórios, ``quantidade_padrao > 0``,
+  ``tipo_item``, ``status_disponibilidade`` e duplicidade de ``codigo_kardex``).
+- Persistência transacional atômica com ``rollback`` em caso de falha, vinculando ou
+  criando ``Locacao``, ``FichaTecnica``, ``OrdemProducao``, ``Estacao`` e,
+  opcionalmente, ``RegistroDivergencia``.
 """
 
+from contextlib import contextmanager
+from datetime import datetime, timezone
+from typing import Iterator
+
 from pydantic import BaseModel
+from sqlalchemy import func, select
+from sqlalchemy.orm import Session
 
 try:
-    from .models import FerramentaInsumo, RegistroDivergencia
+    from .database import SessionLocal
+    from .locacao import (
+        PERFIL_AUTORIZADO_LOCACAO,
+        ErroValidacaoLocacao,
+        PermissaoNegadaError,
+        RecursoNaoEncontradoError,
+        RegistroDivergenciaResponse,
+        formatar_endereco,
+    )
+    from .models import (
+        Estacao,
+        FerramentaInsumo,
+        FichaTecnica,
+        Locacao,
+        OrdemProducao,
+        RegistroDivergencia,
+        Usuario,
+    )
     from .search import (
         ItemDetalheResponse,
+        _ensure_norm_function,
         _formatar_timestamp_utc,
+        get_item_by_id,
+        normalize_text,
         serialize_item_detalhe,
     )
 except ImportError:
-    from models import FerramentaInsumo, RegistroDivergencia
+    from database import SessionLocal
+    from locacao import (
+        PERFIL_AUTORIZADO_LOCACAO,
+        ErroValidacaoLocacao,
+        PermissaoNegadaError,
+        RecursoNaoEncontradoError,
+        RegistroDivergenciaResponse,
+        formatar_endereco,
+    )
+    from models import (
+        Estacao,
+        FerramentaInsumo,
+        FichaTecnica,
+        Locacao,
+        OrdemProducao,
+        RegistroDivergencia,
+        Usuario,
+    )
     from search import (
         ItemDetalheResponse,
+        _ensure_norm_function,
         _formatar_timestamp_utc,
+        get_item_by_id,
+        normalize_text,
         serialize_item_detalhe,
     )
+
+
+TIPOS_ITEM_VALIDOS: dict[str, str] = {
+    "ferramenta": "Ferramenta",
+    "insumo": "Insumo",
+}
+
+STATUS_DISPONIBILIDADE_VALIDOS: dict[str, str] = {
+    "disponivel": "Disponível",
+    "indisponivel": "Indisponível",
+    "segregado": "Segregado",
+}
+
+
+class ErroValidacaoCadastro(ValueError):
+    """Lançada quando os dados de cadastro são inválidos ou obrigatórios estão ausentes (HTTP 400)."""
+
+    status_code = 400
+
+
+class ConflitoCadastroError(ValueError):
+    """Lançada quando já existe item cadastrado com o mesmo código Kardex (HTTP 409)."""
+
+    status_code = 409
 
 
 class LocacaoCadastroInput(BaseModel):
@@ -43,12 +116,12 @@ class DivergenciaCadastroInput(BaseModel):
 
 class ItemCadastroRequest(BaseModel):
     usuario_id: int
-    codigo_kardex: str | None = None
+    codigo_kardex: str
     numero: str | None = None
     codigo_ve: str | None = None
     medida_oring: str | None = None
     descricao: str
-    tipo_item: str | None = None
+    tipo_item: str = "Ferramenta"
     quantidade_padrao: int = 1
     status_disponibilidade: str = "Disponível"
     op: str | None = None
@@ -58,20 +131,96 @@ class ItemCadastroRequest(BaseModel):
     divergencia: DivergenciaCadastroInput | None = None
 
 
-class DivergenciaCadastroResponse(BaseModel):
-    id: int
-    ferramenta_id: int
-    usuario_id: int | None = None
-    usuario_nome: str | None = None
-    valor_anterior: str | None = None
-    valor_novo: str
-    observacao: str | None = None
-    data_resolucao: str
+# Alinhado ao contrato JSON de divergencia_registrada (7 campos padrão UC02/UC03)
+DivergenciaCadastroResponse = RegistroDivergenciaResponse
 
 
 class ItemCadastroResponse(BaseModel):
     item: ItemDetalheResponse
-    divergencia_registrada: DivergenciaCadastroResponse | None = None
+    divergencia_registrada: RegistroDivergenciaResponse | None = None
+
+
+@contextmanager
+def _obter_sessao(db: Session | None) -> Iterator[Session]:
+    """Reutiliza a sessão fornecida ou abre uma nova sessão via ``SessionLocal``."""
+    if db is not None:
+        yield db
+        return
+
+    nova_sessao = SessionLocal()
+    try:
+        yield nova_sessao
+    finally:
+        nova_sessao.close()
+
+
+def _limpar_texto_opcional(valor: str | None) -> str | None:
+    if valor is None:
+        return None
+    texto = valor.strip()
+    return texto if texto else None
+
+
+def _limpar_texto_obrigatorio(valor: str | None, nome_campo: str) -> str:
+    if valor is None or not isinstance(valor, str) or not valor.strip():
+        raise ErroValidacaoCadastro(
+            f"O campo obrigatório '{nome_campo}' não pode estar vazio."
+        )
+    return valor.strip()
+
+
+def _normalizar_identificador_opcional(valor: str | None) -> str | None:
+    limpo = _limpar_texto_opcional(valor)
+    return limpo.upper() if limpo is not None else None
+
+
+def _validar_tipo_item(valor: str | None) -> str:
+    if valor is None or not isinstance(valor, str) or not valor.strip():
+        raise ErroValidacaoCadastro(
+            "O campo 'tipo_item' é obrigatório. Valores aceitos: Ferramenta, Insumo."
+        )
+    chave = normalize_text(valor)
+    canonico = TIPOS_ITEM_VALIDOS.get(chave)
+    if canonico is None:
+        raise ErroValidacaoCadastro(
+            f"tipo_item inválido: '{valor}'. Valores aceitos: Ferramenta, Insumo."
+        )
+    return canonico
+
+
+def _validar_status_disponibilidade(valor: str | None) -> str:
+    if valor is None or not isinstance(valor, str) or not valor.strip():
+        raise ErroValidacaoCadastro(
+            "O campo 'status_disponibilidade' é obrigatório. "
+            "Valores aceitos: Disponível, Indisponível, Segregado."
+        )
+    chave = normalize_text(valor)
+    canonico = STATUS_DISPONIBILIDADE_VALIDOS.get(chave)
+    if canonico is None:
+        raise ErroValidacaoCadastro(
+            f"status_disponibilidade inválido: '{valor}'. "
+            "Valores aceitos: Disponível, Indisponível, Segregado."
+        )
+    return canonico
+
+
+def _validar_quantidade_padrao(valor: int) -> int:
+    if isinstance(valor, bool) or not isinstance(valor, int) or valor <= 0:
+        raise ErroValidacaoCadastro(
+            "O campo 'quantidade_padrao' deve ser um número inteiro maior que zero."
+        )
+    return valor
+
+
+def _normalizar_locacao(locacao: LocacaoCadastroInput) -> tuple[str, str, str, str]:
+    try:
+        armario = _limpar_texto_obrigatorio(locacao.armario, "locacao.armario").upper()
+        gaveta = _limpar_texto_obrigatorio(locacao.gaveta, "locacao.gaveta").upper()
+        posicao = _limpar_texto_obrigatorio(locacao.posicao, "locacao.posicao").upper()
+        endereco_formatado = formatar_endereco(armario, gaveta, posicao)
+    except ErroValidacaoLocacao as erro:
+        raise ErroValidacaoCadastro(str(erro)) from erro
+    return armario, gaveta, posicao, endereco_formatado
 
 
 def serialize_item_cadastrado(item: FerramentaInsumo) -> ItemDetalheResponse:
@@ -82,15 +231,206 @@ def serialize_item_cadastrado(item: FerramentaInsumo) -> ItemDetalheResponse:
 def serialize_divergencia_cadastro(
     registro: RegistroDivergencia,
     usuario_nome: str | None = None,
-) -> DivergenciaCadastroResponse:
-    """Serializa o registro de divergência criado no cadastro (incluindo ``observacao``)."""
-    return DivergenciaCadastroResponse(
+) -> RegistroDivergenciaResponse:
+    """Serializa o registro de divergência criado no cadastro no contrato JSON padrão."""
+    return RegistroDivergenciaResponse(
         id=registro.id,
         ferramenta_id=registro.ferramenta_id,
         usuario_id=registro.usuario_id,
         usuario_nome=usuario_nome,
         valor_anterior=registro.valor_anterior,
         valor_novo=registro.valor_novo,
-        observacao=registro.observacao,
         data_resolucao=_formatar_timestamp_utc(registro.data_resolucao) or "",
     )
+
+
+def _obter_ou_criar_locacao(
+    session: Session,
+    armario: str,
+    gaveta: str,
+    posicao: str,
+) -> Locacao:
+    stmt = select(Locacao).where(
+        Locacao.armario == armario,
+        Locacao.gaveta == gaveta,
+        Locacao.posicao == posicao,
+    )
+    locacao = session.scalars(stmt).first()
+    if locacao is None:
+        locacao = Locacao(armario=armario, gaveta=gaveta, posicao=posicao)
+        session.add(locacao)
+    return locacao
+
+
+def _obter_ou_criar_op(session: Session, codigo_op: str | None) -> OrdemProducao | None:
+    if codigo_op is None:
+        return None
+    _ensure_norm_function(session)
+    norm_op = normalize_text(codigo_op)
+    stmt = select(OrdemProducao).where(func.gfer_norm(OrdemProducao.codigo_op) == norm_op)
+    op_obj = session.scalars(stmt).first()
+    if op_obj is None:
+        op_obj = OrdemProducao(codigo_op=codigo_op, descricao="OP fictícia")
+        session.add(op_obj)
+    return op_obj
+
+
+def _obter_ou_criar_estacao(session: Session, nome_estacao: str | None) -> Estacao | None:
+    if nome_estacao is None:
+        return None
+    _ensure_norm_function(session)
+    norm_estacao = normalize_text(nome_estacao)
+    stmt = select(Estacao).where(func.gfer_norm(Estacao.nome) == norm_estacao)
+    estacao_obj = session.scalars(stmt).first()
+    if estacao_obj is None:
+        setor = nome_estacao.rsplit(" ", 1)[0]
+        estacao_obj = Estacao(nome=nome_estacao, setor=setor)
+        session.add(estacao_obj)
+    return estacao_obj
+
+
+def cadastrar_ferramenta_insumo(
+    dados: ItemCadastroRequest,
+    db: Session | None = None,
+) -> ItemCadastroResponse:
+    """Valida, normaliza e persiste atomicamente um novo item no catálogo (UC03).
+
+    Regras aplicadas:
+    1. Valida existência do usuário (``usuario_id``) e exige perfil ``'Ferramenteiro'``.
+    2. Normaliza e valida campos obrigatórios, ``quantidade_padrao > 0``, ``tipo_item``,
+       ``status_disponibilidade`` e endereço de locação via ``formatar_endereco``.
+    3. Impede duplicidade de ``codigo_kardex`` (case-insensitive / normalizado) com ``409``.
+    4. Em uma única transação com ``rollback`` em caso de erro, cria ``FerramentaInsumo``,
+       associa/cria ``Locacao``, ``FichaTecnica``, ``OrdemProducao`` e ``Estacao``, e
+       opcionalmente insere ``RegistroDivergencia`` quando ``divergencia.registrar`` for ``True``.
+    """
+    codigo_kardex = _limpar_texto_obrigatorio(dados.codigo_kardex, "codigo_kardex").upper()
+    descricao = _limpar_texto_obrigatorio(dados.descricao, "descricao")
+    numero = _limpar_texto_opcional(dados.numero)
+    codigo_ve = _normalizar_identificador_opcional(dados.codigo_ve)
+    medida_oring = _limpar_texto_opcional(dados.medida_oring)
+    tipo_item = _validar_tipo_item(dados.tipo_item)
+    quantidade_padrao = _validar_quantidade_padrao(dados.quantidade_padrao)
+    status_disponibilidade = _validar_status_disponibilidade(dados.status_disponibilidade)
+    codigo_op = _normalizar_identificador_opcional(dados.op)
+    nome_estacao = _limpar_texto_opcional(dados.estacao)
+    armario, gaveta, posicao, endereco_formatado = _normalizar_locacao(dados.locacao)
+
+    ficha_in = dados.ficha_tecnica
+    especificacoes_medidas = (
+        _limpar_texto_opcional(ficha_in.especificacoes_medidas) if ficha_in is not None else None
+    )
+    url_imagem_ilustrativa = (
+        _limpar_texto_opcional(ficha_in.url_imagem_ilustrativa) if ficha_in is not None else None
+    )
+    observacoes_preparacao = (
+        _limpar_texto_opcional(ficha_in.observacoes_preparacao) if ficha_in is not None else None
+    )
+
+    registrar_divergencia = bool(dados.divergencia and dados.divergencia.registrar)
+    observacao_divergencia = (
+        _limpar_texto_opcional(dados.divergencia.observacao)
+        if dados.divergencia is not None
+        else None
+    )
+
+    with _obter_sessao(db) as session:
+        usuario = session.get(Usuario, dados.usuario_id)
+        if usuario is None:
+            raise RecursoNaoEncontradoError(
+                f"Usuário com id '{dados.usuario_id}' não encontrado."
+            )
+
+        perfil_normalizado = (usuario.perfil or "").strip().casefold()
+        if perfil_normalizado != PERFIL_AUTORIZADO_LOCACAO:
+            raise PermissaoNegadaError(
+                "Permissão negada: apenas usuários com perfil 'Ferramenteiro' podem cadastrar itens."
+            )
+
+        _ensure_norm_function(session)
+        kardex_norm = normalize_text(codigo_kardex)
+        if not kardex_norm:
+            raise ErroValidacaoCadastro(
+                "O campo 'codigo_kardex' deve conter ao menos um caractere alfanumérico."
+            )
+
+        duplicado_id = session.scalar(
+            select(FerramentaInsumo.id).where(
+                func.gfer_norm(FerramentaInsumo.codigo_kardex) == kardex_norm
+            )
+        )
+        if duplicado_id is not None:
+            raise ConflitoCadastroError(
+                f"Já existe um item cadastrado com o código Kardex '{codigo_kardex}'."
+            )
+
+        agora_utc = datetime.now(timezone.utc).replace(microsecond=0)
+        timestamp_utc_iso = agora_utc.strftime("%Y-%m-%dT%H:%M:%SZ")
+        agora_db = agora_utc.replace(tzinfo=None)
+
+        registro_divergencia: RegistroDivergencia | None = None
+        try:
+            locacao_obj = _obter_ou_criar_locacao(session, armario, gaveta, posicao)
+            op_obj = _obter_ou_criar_op(session, codigo_op)
+            estacao_obj = _obter_ou_criar_estacao(session, nome_estacao)
+
+            ficha_obj = FichaTecnica(
+                quantidade_padrao=quantidade_padrao,
+                especificacoes_medidas=especificacoes_medidas,
+                url_imagem_ilustrativa=url_imagem_ilustrativa,
+                observacoes_preparacao=observacoes_preparacao,
+                imagem_url=url_imagem_ilustrativa,
+                observacoes_tecnicas=observacoes_preparacao,
+            )
+
+            novo_item = FerramentaInsumo(
+                codigo_kardex=codigo_kardex,
+                numero=numero,
+                codigo_ve=codigo_ve,
+                medida_oring=medida_oring,
+                descricao=descricao,
+                tipo_item=tipo_item,
+                status_disponibilidade=status_disponibilidade,
+                ultima_atualizacao=agora_db,
+                locacao=locacao_obj,
+                ordem_producao=op_obj,
+                estacao=estacao_obj,
+                ficha_tecnica=ficha_obj,
+            )
+            session.add(novo_item)
+            session.flush()
+
+            if registrar_divergencia:
+                registro_divergencia = RegistroDivergencia(
+                    ferramenta_id=novo_item.id,
+                    usuario_id=usuario.id,
+                    valor_anterior=None,
+                    valor_novo=endereco_formatado,
+                    observacao=observacao_divergencia,
+                    data_resolucao=agora_db,
+                )
+                session.add(registro_divergencia)
+
+            session.commit()
+        except Exception:
+            session.rollback()
+            raise
+
+        item_salvo = get_item_by_id(db=session, item_id=novo_item.id)
+        assert item_salvo is not None
+
+        item_resp = serialize_item_cadastrado(item_salvo)
+        item_resp.ultima_atualizacao = timestamp_utc_iso
+
+        divergencia_resp: RegistroDivergenciaResponse | None = None
+        if registro_divergencia is not None:
+            session.refresh(registro_divergencia)
+            divergencia_resp = serialize_divergencia_cadastro(
+                registro_divergencia,
+                usuario_nome=usuario.nome,
+            )
+
+        return ItemCadastroResponse(
+            item=item_resp,
+            divergencia_registrada=divergencia_resp,
+        )
