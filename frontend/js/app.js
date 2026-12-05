@@ -9,6 +9,33 @@ const campo = document.getElementById("campo-busca");
 const statusEl = document.getElementById("status-busca");
 const lista = document.getElementById("lista-resultados");
 
+/* ---------- Perfil (Incremento 2) ---------- */
+
+// Usuários fictícios do seed. O usuario_id vai no PATCH de locação;
+// o backend é quem valida de verdade se o perfil é Ferramenteiro.
+const PERFIS = {
+  consulta: { usuario_id: 2, nome: "Usuário de Consulta" },
+  ferramenteiro: { usuario_id: 1, nome: "Ferramenteiro" },
+};
+
+const seletorPerfil = document.getElementById("seletor-perfil");
+
+function perfilAtual() {
+  return PERFIS[seletorPerfil.value] ? seletorPerfil.value : "consulta";
+}
+
+function aplicarPerfil() {
+  document.body.classList.toggle("perfil-ferramenteiro", perfilAtual() === "ferramenteiro");
+  try { localStorage.setItem("gfer-perfil", perfilAtual()); } catch { /* sem localStorage */ }
+}
+
+try {
+  const salvo = localStorage.getItem("gfer-perfil");
+  if (PERFIS[salvo]) seletorPerfil.value = salvo;
+} catch { /* sem localStorage */ }
+aplicarPerfil();
+seletorPerfil.addEventListener("change", aplicarPerfil);
+
 let controladorAtual = null; // cancela a busca anterior se o usuário digitar de novo
 let timerDigitacao = null;
 
@@ -164,7 +191,7 @@ function montarFicha(item) {
     montarDestaque("Locação (Armário–Gaveta–Posição)", formatarLocacao(item.locacao)),
     montarDestaque("Quantidade padrão", formatarQuantidade(item.quantidade_padrao)),
   );
-  ficha.append(destaques);
+  ficha.append(destaques, montarEdicaoLocacao(item));
 
   const dados = el("dl", "ficha__dados");
   [
@@ -175,6 +202,7 @@ function montarFicha(item) {
     ["OP", item.op],
     ["Estação", item.estacao],
     ["Status", item.status_disponibilidade],
+    ["Última atualização", formatarDataHora(item.ultima_atualizacao) || "Sem registro"],
   ]
     .filter(([, valor]) => valor)
     .forEach(([rotulo, valor]) => dados.append(el("dt", null, rotulo), el("dd", null, valor)));
@@ -186,16 +214,217 @@ function montarFicha(item) {
   return ficha;
 }
 
-async function abrirFicha(id) {
-  fichaConteudo.replaceChildren(el("p", "status", "Carregando ficha técnica..."));
-  modal.showModal();
+/* ---------- Última atualização e divergências ---------- */
+
+// "2026-12-03T14:30:00Z" -> "03/12/2026 11:30" (no fuso do navegador)
+function formatarDataHora(iso) {
+  if (!iso) return null;
+  const data = new Date(iso);
+  if (Number.isNaN(data.getTime())) return iso;
+  return data.toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" });
+}
+
+function montarHistorico(divergencias) {
+  const secao = el("section", "historico");
+  secao.append(el("h3", "historico__titulo", "Divergências de locação resolvidas"));
+
+  if (divergencias === null) {
+    secao.append(el("p", "historico__vazio", "Histórico indisponível no momento."));
+    return secao;
+  }
+  if (divergencias.length === 0) {
+    secao.append(el("p", "historico__vazio", "Nenhuma divergência registrada para este item."));
+    return secao;
+  }
+
+  const ul = el("ul", "historico__lista");
+  divergencias.forEach((d) => {
+    const li = el("li", "historico__item");
+    const troca = el("span", "historico__troca");
+    troca.append(
+      el("span", "locacao", d.valor_anterior || "—"),
+      " → ",
+      el("span", "locacao", d.valor_novo),
+    );
+    const meta = [formatarDataHora(d.data_resolucao), d.usuario_nome && `por ${d.usuario_nome}`]
+      .filter(Boolean).join(" · ");
+    li.append(troca, el("span", "historico__meta", meta));
+    ul.append(li);
+  });
+  secao.append(ul);
+  return secao;
+}
+
+// Falha no histórico não impede a ficha de abrir: retorna null
+async function carregarDivergencias(id) {
+  try {
+    const resposta = await fetch(`${API_BASE}/api/itens/${encodeURIComponent(id)}/divergencias`);
+    if (!resposta.ok) throw new Error(`HTTP ${resposta.status}`);
+    return await resposta.json();
+  } catch (erro) {
+    console.error(erro);
+    return null;
+  }
+}
+
+/* ---------- Editar locação (UC02, só Ferramenteiro) ---------- */
+
+function montarCampo(rotulo, nome, valor) {
+  const label = el("label", "campo");
+  const input = el("input", "campo__input");
+  input.name = nome;
+  input.value = valor || "";
+  input.required = true;
+  input.maxLength = 50;
+  input.autocomplete = "off";
+  label.append(el("span", "campo__rotulo", rotulo), input);
+  return label;
+}
+
+function montarEdicaoLocacao(item) {
+  const secao = el("section", "edicao so-ferramenteiro");
+  const botaoEditar = el("button", "botao botao--secundario", "Editar locação");
+  botaoEditar.type = "button";
+
+  const formLocacao = el("form", "edicao__form");
+  formLocacao.hidden = true;
+  formLocacao.noValidate = true;
+
+  const campos = el("div", "edicao__campos");
+  campos.append(
+    montarCampo("Armário", "armario", item.locacao?.armario),
+    montarCampo("Gaveta", "gaveta", item.locacao?.gaveta),
+    montarCampo("Posição", "posicao", item.locacao?.posicao),
+  );
+
+  const check = el("label", "edicao__check");
+  const caixa = el("input");
+  caixa.type = "checkbox";
+  caixa.name = "registrar_divergencia";
+  check.append(caixa, " Registrar resolução de divergência física (local encontrado diferente do cadastrado)");
+
+  const mensagem = el("p", "mensagem");
+  mensagem.setAttribute("role", "alert");
+  mensagem.hidden = true;
+
+  const acoes = el("div", "edicao__acoes");
+  const salvar = el("button", "botao", "Salvar locação");
+  salvar.type = "submit";
+  const cancelar = el("button", "botao botao--secundario", "Cancelar");
+  cancelar.type = "button";
+  acoes.append(salvar, cancelar);
+
+  formLocacao.append(campos, check, mensagem, acoes);
+  secao.append(botaoEditar, formLocacao);
+
+  botaoEditar.addEventListener("click", () => {
+    botaoEditar.hidden = true;
+    formLocacao.hidden = false;
+    formLocacao.elements.armario.focus();
+  });
+  cancelar.addEventListener("click", () => {
+    formLocacao.reset();
+    mensagem.hidden = true;
+    formLocacao.hidden = true;
+    botaoEditar.hidden = false;
+  });
+  formLocacao.addEventListener("submit", (evento) => {
+    evento.preventDefault();
+    salvarLocacao(item.id, formLocacao, mensagem, salvar);
+  });
+
+  return secao;
+}
+
+function mostrarMensagem(alvo, texto, tipo) {
+  alvo.textContent = texto;
+  alvo.className = `mensagem mensagem--${tipo}`;
+  alvo.hidden = false;
+}
+
+async function salvarLocacao(id, formLocacao, mensagem, botaoSalvar) {
+  const f = formLocacao.elements;
+  const locacao = {
+    armario: f.armario.value.trim().toUpperCase(),
+    gaveta: f.gaveta.value.trim().toUpperCase(),
+    posicao: f.posicao.value.trim().toUpperCase(),
+  };
+
+  // UC03 3b / UC02 passo 4: os três campos são obrigatórios
+  const vazios = Object.entries(locacao).filter(([, v]) => !v).map(([k]) => k);
+  if (vazios.length) {
+    mostrarMensagem(mensagem, `Preencha armário, gaveta e posição (faltando: ${vazios.join(", ")}).`, "erro");
+    return;
+  }
+
+  const corpo = {
+    usuario_id: PERFIS[perfilAtual()].usuario_id,
+    locacao,
+    registrar_divergencia: f.registrar_divergencia.checked,
+  };
+
+  botaoSalvar.disabled = true;
+  mostrarMensagem(mensagem, "Salvando...", "info");
 
   try {
-    const resposta = await fetch(`${API_BASE}/itens/${encodeURIComponent(id)}/ficha`);
+    const resposta = await fetch(`${API_BASE}/api/itens/${encodeURIComponent(id)}/locacao`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(corpo),
+    });
+    const dados = await resposta.json().catch(() => ({}));
+
+    if (!resposta.ok) {
+      const detalhe = typeof dados.detail === "string" ? dados.detail : "";
+      const textos = {
+        400: `Dados inválidos. ${detalhe}`,
+        403: "Sem permissão: apenas o Ferramenteiro pode alterar a locação.",
+        404: "Item ou usuário não encontrado.",
+        422: "Dados inválidos. Confira armário, gaveta e posição.",
+      };
+      mostrarMensagem(mensagem, textos[resposta.status] || `Erro ao salvar (HTTP ${resposta.status}).`, "erro");
+      return;
+    }
+
+    const novo = dados.item?.locacao?.endereco_formatado || `${locacao.armario}-${locacao.gaveta}-${locacao.posicao}`;
+    let texto = `Locação atualizada para ${novo}.`;
+    if (dados.divergencia_registrada) {
+      texto += ` Divergência registrada (antes: ${dados.divergencia_registrada.valor_anterior || "—"}).`;
+    }
+    await abrirFicha(id, texto);   // recarrega a ficha com os dados novos
+    buscar(campo.value);           // atualiza a lista de resultados
+  } catch (erro) {
+    mostrarMensagem(mensagem, "Não foi possível conectar à API para salvar.", "erro");
+    console.error(erro);
+  } finally {
+    botaoSalvar.disabled = false;
+  }
+}
+
+async function abrirFicha(id, mensagemSucesso) {
+  if (!modal.open) {
+    fichaConteudo.replaceChildren(el("p", "status", "Carregando ficha técnica..."));
+    modal.showModal();
+  }
+
+  try {
+    // Ficha e histórico são buscados ao mesmo tempo
+    const [resposta, divergencias] = await Promise.all([
+      fetch(`${API_BASE}/itens/${encodeURIComponent(id)}/ficha`),
+      carregarDivergencias(id),
+    ]);
     if (resposta.status === 404) throw new Error("Item não encontrado.");
     if (!resposta.ok) throw new Error(`HTTP ${resposta.status}`);
     const item = await resposta.json();
-    fichaConteudo.replaceChildren(montarFicha(item));
+    const ficha = montarFicha(item);
+    ficha.append(montarHistorico(divergencias));
+    if (mensagemSucesso) {
+      const aviso = el("p", "mensagem mensagem--ok", mensagemSucesso);
+      aviso.setAttribute("role", "status");
+      ficha.prepend(aviso);
+    }
+    fichaConteudo.replaceChildren(ficha);
+    modal.scrollTop = 0;
   } catch (erro) {
     fichaConteudo.replaceChildren(el("p", "status status--erro", "Não foi possível carregar a ficha técnica."));
     console.error(erro);
