@@ -10,9 +10,10 @@
 
 from contextlib import contextmanager
 from datetime import datetime, timezone
-from typing import Iterator
+import re
+from typing import Any, Iterator
 
-from pydantic import BaseModel
+from pydantic import BaseModel, field_validator
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
@@ -129,6 +130,13 @@ class ItemCadastroRequest(BaseModel):
     ficha_tecnica: FichaTecnicaCadastroInput | None = None
     divergencia: DivergenciaCadastroInput | None = None
 
+    @field_validator("quantidade_padrao", mode="before")
+    @classmethod
+    def _rejeitar_bool_quantidade(cls, valor: Any) -> Any:
+        if isinstance(valor, bool):
+            raise ValueError("quantidade_padrao deve ser um número inteiro maior que zero.")
+        return valor
+
 
 # Alinhado ao contrato JSON de divergencia_registrada (7 campos padrão UC02/UC03)
 DivergenciaCadastroResponse = RegistroDivergenciaResponse
@@ -168,7 +176,7 @@ def _obter_sessao(db: Session | None) -> Iterator[Session]:
 def _limpar_texto_opcional(valor: str | None) -> str | None:
     if valor is None:
         return None
-    texto = valor.strip()
+    texto = " ".join(valor.strip().split())
     return texto if texto else None
 
 
@@ -177,12 +185,18 @@ def _limpar_texto_obrigatorio(valor: str | None, nome_campo: str) -> str:
         raise ErroValidacaoCadastro(
             f"O campo obrigatório '{nome_campo}' não pode estar vazio."
         )
-    return valor.strip()
+    return " ".join(valor.strip().split())
+
+
+def _normalizar_identificador(valor: str) -> str:
+    """Normaliza espaços extras e espaços ao redor de hífens, convertendo para caixa alta."""
+    compactado = " ".join(valor.strip().split())
+    return re.sub(r"\s*-\s*", "-", compactado).upper()
 
 
 def _normalizar_identificador_opcional(valor: str | None) -> str | None:
     limpo = _limpar_texto_opcional(valor)
-    return limpo.upper() if limpo is not None else None
+    return _normalizar_identificador(limpo) if limpo is not None else None
 
 
 def _validar_tipo_item(valor: str | None) -> str:
@@ -223,11 +237,20 @@ def _validar_quantidade_padrao(valor: int) -> int:
     return valor
 
 
+def _normalizar_coordenada_campo(valor: str | None, nome_campo: str) -> str:
+    limpo = _limpar_texto_obrigatorio(valor, nome_campo).strip("-").strip().upper()
+    if not normalize_text(limpo):
+        raise ErroValidacaoCadastro(
+            f"O campo '{nome_campo}' deve conter ao menos um caractere alfanumérico."
+        )
+    return limpo
+
+
 def _normalizar_locacao(locacao: LocacaoCadastroInput) -> tuple[str, str, str, str]:
     try:
-        armario = _limpar_texto_obrigatorio(locacao.armario, "locacao.armario").upper()
-        gaveta = _limpar_texto_obrigatorio(locacao.gaveta, "locacao.gaveta").upper()
-        posicao = _limpar_texto_obrigatorio(locacao.posicao, "locacao.posicao").upper()
+        armario = _normalizar_coordenada_campo(locacao.armario, "locacao.armario")
+        gaveta = _normalizar_coordenada_campo(locacao.gaveta, "locacao.gaveta")
+        posicao = _normalizar_coordenada_campo(locacao.posicao, "locacao.posicao")
         endereco_formatado = formatar_endereco(armario, gaveta, posicao)
     except ErroValidacaoLocacao as erro:
         raise ErroValidacaoCadastro(str(erro)) from erro
@@ -278,6 +301,10 @@ def _obter_ou_criar_op(session: Session, codigo_op: str | None) -> OrdemProducao
         return None
     _ensure_norm_function(session)
     norm_op = normalize_text(codigo_op)
+    if not norm_op:
+        raise ErroValidacaoCadastro(
+            "O campo 'op' deve conter ao menos um caractere alfanumérico."
+        )
     stmt = select(OrdemProducao).where(func.gfer_norm(OrdemProducao.codigo_op) == norm_op)
     op_obj = session.scalars(stmt).first()
     if op_obj is None:
@@ -291,6 +318,10 @@ def _obter_ou_criar_estacao(session: Session, nome_estacao: str | None) -> Estac
         return None
     _ensure_norm_function(session)
     norm_estacao = normalize_text(nome_estacao)
+    if not norm_estacao:
+        raise ErroValidacaoCadastro(
+            "O campo 'estacao' deve conter ao menos um caractere alfanumérico."
+        )
     stmt = select(Estacao).where(func.gfer_norm(Estacao.nome) == norm_estacao)
     estacao_obj = session.scalars(stmt).first()
     if estacao_obj is None:
@@ -315,36 +346,6 @@ def cadastrar_ferramenta_insumo(
        associa/cria ``Locacao``, ``FichaTecnica``, ``OrdemProducao`` e ``Estacao``, e
        opcionalmente insere ``RegistroDivergencia`` quando ``divergencia.registrar`` for ``True``.
     """
-    codigo_kardex = _limpar_texto_obrigatorio(dados.codigo_kardex, "codigo_kardex").upper()
-    descricao = _limpar_texto_obrigatorio(dados.descricao, "descricao")
-    numero = _limpar_texto_opcional(dados.numero)
-    codigo_ve = _normalizar_identificador_opcional(dados.codigo_ve)
-    medida_oring = _limpar_texto_opcional(dados.medida_oring)
-    tipo_item = _validar_tipo_item(dados.tipo_item)
-    quantidade_padrao = _validar_quantidade_padrao(dados.quantidade_padrao)
-    status_disponibilidade = _validar_status_disponibilidade(dados.status_disponibilidade)
-    codigo_op = _normalizar_identificador_opcional(dados.op)
-    nome_estacao = _limpar_texto_opcional(dados.estacao)
-    armario, gaveta, posicao, endereco_formatado = _normalizar_locacao(dados.locacao)
-
-    ficha_in = dados.ficha_tecnica
-    especificacoes_medidas = (
-        _limpar_texto_opcional(ficha_in.especificacoes_medidas) if ficha_in is not None else None
-    )
-    url_imagem_ilustrativa = (
-        _limpar_texto_opcional(ficha_in.url_imagem_ilustrativa) if ficha_in is not None else None
-    )
-    observacoes_preparacao = (
-        _limpar_texto_opcional(ficha_in.observacoes_preparacao) if ficha_in is not None else None
-    )
-
-    registrar_divergencia = bool(dados.divergencia and dados.divergencia.registrar)
-    observacao_divergencia = (
-        _limpar_texto_opcional(dados.divergencia.observacao)
-        if dados.divergencia is not None
-        else None
-    )
-
     with _obter_sessao(db) as session:
         usuario = session.get(Usuario, dados.usuario_id)
         if usuario is None:
@@ -357,6 +358,44 @@ def cadastrar_ferramenta_insumo(
             raise PermissaoNegadaError(
                 "Permissão negada: apenas usuários com perfil 'Ferramenteiro' podem cadastrar itens."
             )
+
+        codigo_kardex = _normalizar_identificador(
+            _limpar_texto_obrigatorio(dados.codigo_kardex, "codigo_kardex")
+        )
+        descricao = _limpar_texto_obrigatorio(dados.descricao, "descricao")
+        numero = _limpar_texto_opcional(dados.numero)
+        codigo_ve = _normalizar_identificador_opcional(dados.codigo_ve)
+        medida_oring = _limpar_texto_opcional(dados.medida_oring)
+        tipo_item = _validar_tipo_item(dados.tipo_item)
+        quantidade_padrao = _validar_quantidade_padrao(dados.quantidade_padrao)
+        status_disponibilidade = _validar_status_disponibilidade(dados.status_disponibilidade)
+        codigo_op = _normalizar_identificador_opcional(dados.op)
+        nome_estacao = _limpar_texto_opcional(dados.estacao)
+        armario, gaveta, posicao, endereco_formatado = _normalizar_locacao(dados.locacao)
+
+        ficha_in = dados.ficha_tecnica
+        especificacoes_medidas = (
+            _limpar_texto_opcional(ficha_in.especificacoes_medidas)
+            if ficha_in is not None
+            else None
+        )
+        url_imagem_ilustrativa = (
+            _limpar_texto_opcional(ficha_in.url_imagem_ilustrativa)
+            if ficha_in is not None
+            else None
+        )
+        observacoes_preparacao = (
+            _limpar_texto_opcional(ficha_in.observacoes_preparacao)
+            if ficha_in is not None
+            else None
+        )
+
+        registrar_divergencia = bool(dados.divergencia and dados.divergencia.registrar)
+        observacao_divergencia = (
+            _limpar_texto_opcional(dados.divergencia.observacao)
+            if dados.divergencia is not None
+            else None
+        )
 
         _ensure_norm_function(session)
         kardex_norm = normalize_text(codigo_kardex)
