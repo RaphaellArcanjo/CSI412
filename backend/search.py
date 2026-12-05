@@ -1,3 +1,4 @@
+from datetime import datetime, timezone
 import re
 import unicodedata
 
@@ -15,6 +16,7 @@ class LocacaoResponse(BaseModel):
     armario: str
     gaveta: str
     posicao: str
+    endereco_formatado: str
 
 
 class ItemResponse(BaseModel):
@@ -30,6 +32,7 @@ class ItemResponse(BaseModel):
     quantidade_padrao: int | None = None
     status_disponibilidade: str
     imagem_url: str | None = None
+    ultima_atualizacao: str | None = None
 
 
 class ItemDetalheResponse(ItemResponse):
@@ -142,16 +145,43 @@ def get_item_by_id(db: Session, item_id: int) -> FerramentaInsumo | None:
     return db.scalars(stmt).unique().first()
 
 
+def _formatar_timestamp_utc(valor: datetime | str | None) -> str | None:
+    """Formata um datetime (UTC) ou string ISO para UTC ISO-8601 com sufixo Z."""
+    if valor is None:
+        return None
+    if isinstance(valor, str):
+        texto = valor.strip()
+        if not texto:
+            return None
+        if texto.endswith("Z"):
+            return texto
+        try:
+            dt = datetime.fromisoformat(texto.replace("Z", "+00:00"))
+        except ValueError:
+            return texto
+        if dt.tzinfo is not None:
+            dt = dt.astimezone(timezone.utc)
+        return dt.strftime("%Y-%m-%dT%H:%M:%SZ")
+
+    if valor.tzinfo is not None:
+        valor = valor.astimezone(timezone.utc)
+    return valor.strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
 def _base_item_dict(item: FerramentaInsumo) -> dict:
-    locacao_obj = (
-        LocacaoResponse(
+    if item.locacao is not None:
+        armario_limpo = item.locacao.armario.strip()
+        gaveta_limpa = item.locacao.gaveta.strip()
+        posicao_limpa = item.locacao.posicao.strip()
+        locacao_obj = LocacaoResponse(
             armario=item.locacao.armario,
             gaveta=item.locacao.gaveta,
             posicao=item.locacao.posicao,
+            endereco_formatado=f"{armario_limpo}-{gaveta_limpa}-{posicao_limpa}",
         )
-        if item.locacao is not None
-        else None
-    )
+    else:
+        locacao_obj = None
+
     ficha = item.ficha_tecnica
 
     return {
@@ -167,6 +197,7 @@ def _base_item_dict(item: FerramentaInsumo) -> dict:
         "quantidade_padrao": ficha.quantidade_padrao if ficha is not None else None,
         "status_disponibilidade": item.status_disponibilidade or "Disponível",
         "imagem_url": ficha.imagem_url if ficha is not None else None,
+        "ultima_atualizacao": _formatar_timestamp_utc(item.ultima_atualizacao),
     }
 
 
