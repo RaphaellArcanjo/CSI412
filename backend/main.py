@@ -1,10 +1,21 @@
 from contextlib import asynccontextmanager
 
-from fastapi import Depends, FastAPI, HTTPException, Query
+from fastapi import Depends, FastAPI, HTTPException, Query, status
 from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy.orm import Session
 
 try:
+    from .cadastro import (
+        ConflitoCadastroError,
+        ErroValidacaoCadastro,
+        EstacaoResponse,
+        ItemCadastroRequest,
+        ItemCadastroResponse,
+        OrdemProducaoResponse,
+        cadastrar_ferramenta_insumo,
+        listar_estacoes,
+        listar_ordens_producao,
+    )
     from .database import get_db, init_db
     from .locacao import (
         ErroValidacaoLocacao,
@@ -26,6 +37,17 @@ try:
         serialize_item_detalhe,
     )
 except ImportError:
+    from cadastro import (
+        ConflitoCadastroError,
+        ErroValidacaoCadastro,
+        EstacaoResponse,
+        ItemCadastroRequest,
+        ItemCadastroResponse,
+        OrdemProducaoResponse,
+        cadastrar_ferramenta_insumo,
+        listar_estacoes,
+        listar_ordens_producao,
+    )
     from database import get_db, init_db
     from locacao import (
         ErroValidacaoLocacao,
@@ -57,10 +79,11 @@ async def lifespan(_app: FastAPI):
 app = FastAPI(
     title="Consultor de Ferramentas GFER - API",
     description=(
-        "API de busca normalizada (UC01), ficha técnica e atualização de "
-        "locação com registro de divergências (UC02) usando dados fictícios."
+        "API de busca normalizada (UC01), ficha técnica, atualização de "
+        "locação com registro de divergências (UC02) e cadastro de itens (UC03) "
+        "usando dados fictícios."
     ),
-    version="2.0.0",
+    version="3.0.0",
     lifespan=lifespan,
 )
 
@@ -79,6 +102,7 @@ def health_check() -> dict[str, str]:
 
 
 @app.get("/itens", response_model=list[ItemResponse], tags=["Catálogo e Busca"])
+@app.get("/api/itens", response_model=list[ItemResponse], tags=["Catálogo e Busca"])
 @app.get("/busca", response_model=list[ItemResponse], tags=["Catálogo e Busca"])
 def listar_ou_buscar_itens(
     q: str | None = Query(
@@ -94,8 +118,14 @@ def listar_ou_buscar_itens(
 
 
 @app.get("/itens/{item_id}", response_model=ItemDetalheResponse, tags=["Ficha Técnica"])
+@app.get("/api/itens/{item_id}", response_model=ItemDetalheResponse, tags=["Ficha Técnica"])
 @app.get(
     "/itens/{item_id}/ficha",
+    response_model=ItemDetalheResponse,
+    tags=["Ficha Técnica"],
+)
+@app.get(
+    "/api/itens/{item_id}/ficha",
     response_model=ItemDetalheResponse,
     tags=["Ficha Técnica"],
 )
@@ -144,3 +174,50 @@ def obter_divergencias_item(
         return listar_divergencias(ferramenta_id=id, db=db)
     except RecursoNaoEncontradoError as erro:
         raise HTTPException(status_code=404, detail=str(erro)) from erro
+
+
+@app.post(
+    "/api/itens",
+    response_model=ItemCadastroResponse,
+    status_code=status.HTTP_201_CREATED,
+    tags=["Cadastro de Itens (UC03)"],
+)
+def criar_item(
+    dados: ItemCadastroRequest,
+    db: Session = Depends(get_db),
+) -> ItemCadastroResponse:
+    """Cadastra uma nova ferramenta ou insumo no catálogo (UC03)."""
+    try:
+        return cadastrar_ferramenta_insumo(dados=dados, db=db)
+    except RecursoNaoEncontradoError as erro:
+        raise HTTPException(status_code=404, detail=str(erro)) from erro
+    except PermissaoNegadaError as erro:
+        raise HTTPException(status_code=403, detail=str(erro)) from erro
+    except ConflitoCadastroError as erro:
+        raise HTTPException(status_code=409, detail=str(erro)) from erro
+    except ErroValidacaoCadastro as erro:
+        raise HTTPException(status_code=400, detail=str(erro)) from erro
+
+
+@app.get(
+    "/api/ops",
+    response_model=list[OrdemProducaoResponse],
+    tags=["Cadastro de Itens (UC03)"],
+)
+def obter_ordens_producao(
+    db: Session = Depends(get_db),
+) -> list[OrdemProducaoResponse]:
+    """Lista as ordens de produção existentes para apoio ao formulário de cadastro."""
+    return listar_ordens_producao(db=db)
+
+
+@app.get(
+    "/api/estacoes",
+    response_model=list[EstacaoResponse],
+    tags=["Cadastro de Itens (UC03)"],
+)
+def obter_estacoes(
+    db: Session = Depends(get_db),
+) -> list[EstacaoResponse]:
+    """Lista as estações existentes para apoio ao formulário de cadastro."""
+    return listar_estacoes(db=db)

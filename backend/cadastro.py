@@ -1,6 +1,5 @@
 """Domínio, schemas Pydantic e persistência transacional do cadastro de itens (UC03 - POST /api/itens).
 
-Parte 1 + Parte 2:
 - Contratos JSON alinhados ao ``POST /api/itens`` (request e response ``201 Created``).
 - Normalização e validação de domínio (campos obrigatórios, ``quantidade_padrao > 0``,
   ``tipo_item``, ``status_disponibilidade`` e duplicidade de ``codigo_kardex``).
@@ -138,6 +137,18 @@ DivergenciaCadastroResponse = RegistroDivergenciaResponse
 class ItemCadastroResponse(BaseModel):
     item: ItemDetalheResponse
     divergencia_registrada: RegistroDivergenciaResponse | None = None
+
+
+class OrdemProducaoResponse(BaseModel):
+    id: int
+    codigo_op: str
+    descricao: str | None = None
+
+
+class EstacaoResponse(BaseModel):
+    id: int
+    nome: str
+    setor: str | None = None
 
 
 @contextmanager
@@ -434,3 +445,23 @@ def cadastrar_ferramenta_insumo(
             item=item_resp,
             divergencia_registrada=divergencia_resp,
         )
+
+
+def listar_ordens_producao(db: Session) -> list[OrdemProducaoResponse]:
+    """Retorna todas as ordens de produção cadastradas ordenadas por código."""
+    stmt = select(OrdemProducao).order_by(OrdemProducao.codigo_op)
+    ops = db.scalars(stmt).all()
+    return [
+        OrdemProducaoResponse(id=op.id, codigo_op=op.codigo_op, descricao=op.descricao)
+        for op in ops
+    ]
+
+
+def listar_estacoes(db: Session) -> list[EstacaoResponse]:
+    """Retorna todas as estações cadastradas ordenadas por nome."""
+    stmt = select(Estacao).order_by(Estacao.nome)
+    estacoes = db.scalars(stmt).all()
+    return [
+        EstacaoResponse(id=est.id, nome=est.nome, setor=est.setor)
+        for est in estacoes
+    ]
