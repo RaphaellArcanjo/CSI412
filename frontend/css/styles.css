@@ -241,6 +241,7 @@ body.perfil-ferramenteiro .so-ferramenteiro { display: revert; }
 .cadastro__grupo legend { padding: 0 6px; font-weight: 700; font-size: .9rem; }
 .cadastro__grade { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px; }
 .campo__input--livre { text-transform: none; }
+.campo[hidden] { display: none; }
 textarea.campo__input { resize: vertical; }
 
 /* ---------- Histórico de divergências (Incremento 2) ---------- */

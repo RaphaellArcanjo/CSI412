@@ -176,7 +176,7 @@ function montarFicha(item) {
   const ficha = el("div", "ficha");
 
   const img = el("img", "ficha__img");
-  img.src = resolverImagem(item.imagem_url);
+  img.src = resolverImagem(item.imagem_url || item.ficha_tecnica?.url_imagem_ilustrativa);
   img.alt = `Imagem ilustrativa: ${item.descricao}`;
   img.addEventListener("error", () => { img.src = IMAGEM_PADRAO; }, { once: true });
   ficha.append(img, el("p", "ficha__desc", item.descricao));
@@ -195,12 +195,14 @@ function montarFicha(item) {
 
   const dados = el("dl", "ficha__dados");
   [
+    ["Tipo", item.tipo_item],
     ["Kardex", item.codigo_kardex],
     ["Número", item.numero],
     ["Código VE", item.codigo_ve],
     ["O-ring", item.medida_oring],
     ["OP", item.op],
     ["Estação", item.estacao],
+    ["Especificações", item.ficha_tecnica?.especificacoes_medidas],
     ["Status", item.status_disponibilidade],
     ["Última atualização", formatarDataHora(item.ultima_atualizacao) || "Sem registro"],
   ]
@@ -460,6 +462,7 @@ async function carregarSugestoes(rota, idLista, campoTexto) {
 function abrirCadastro() {
   formCadastro.reset();
   mensagemCadastro.hidden = true;
+  document.getElementById("campo-divergencia-obs").hidden = true;
   modalCadastro.showModal();
   modalCadastro.scrollTop = 0;
   formCadastro.elements.codigo_kardex.focus();
@@ -467,8 +470,113 @@ function abrirCadastro() {
   carregarSugestoes("/api/estacoes", "lista-estacoes", "nome");
 }
 
-// O envio (POST /api/itens) entra na próxima parte; por enquanto só impede recarregar a página
-formCadastro.addEventListener("submit", (evento) => evento.preventDefault());
+// Campo de texto vazio vira null (o backend trata null como "não informado")
+function textoOuNull(valor, maiusculo = false) {
+  const limpo = (valor || "").trim();
+  if (!limpo) return null;
+  return maiusculo ? limpo.toUpperCase() : limpo;
+}
+
+function montarCorpoCadastro() {
+  const f = formCadastro.elements;
+  return {
+    usuario_id: PERFIS[perfilAtual()].usuario_id,
+    codigo_kardex: textoOuNull(f.codigo_kardex.value, true),
+    numero: textoOuNull(f.numero.value, true),
+    codigo_ve: textoOuNull(f.codigo_ve.value, true),
+    medida_oring: textoOuNull(f.medida_oring.value),
+    descricao: textoOuNull(f.descricao.value),
+    tipo_item: f.tipo_item.value,
+    quantidade_padrao: Number(f.quantidade_padrao.value),
+    status_disponibilidade: f.status_disponibilidade.value,
+    op: textoOuNull(f.op.value, true),
+    estacao: textoOuNull(f.estacao.value),
+    locacao: {
+      armario: textoOuNull(f.armario.value, true),
+      gaveta: textoOuNull(f.gaveta.value, true),
+      posicao: textoOuNull(f.posicao.value, true),
+    },
+    ficha_tecnica: {
+      especificacoes_medidas: textoOuNull(f.especificacoes_medidas.value),
+      url_imagem_ilustrativa: textoOuNull(f.url_imagem_ilustrativa.value),
+      observacoes_preparacao: textoOuNull(f.observacoes_preparacao.value),
+    },
+    divergencia: {
+      registrar: f.divergencia_registrar.checked,
+      observacao: f.divergencia_observacao.value.trim(),
+    },
+  };
+}
+
+// UC03 passo 4 e extensão 3b: obrigatórios antes de chamar a API
+function validarCadastro(corpo) {
+  const faltando = [];
+  if (!corpo.codigo_kardex) faltando.push("Código Kardex");
+  if (!corpo.descricao) faltando.push("Descrição");
+  if (!corpo.locacao.armario) faltando.push("Armário");
+  if (!corpo.locacao.gaveta) faltando.push("Gaveta");
+  if (!corpo.locacao.posicao) faltando.push("Posição");
+  return faltando;
+}
+
+async function enviarCadastro(evento) {
+  evento.preventDefault();
+  const corpo = montarCorpoCadastro();
+  const botao = formCadastro.querySelector('button[type="submit"]');
+
+  const faltando = validarCadastro(corpo);
+  if (faltando.length) {
+    mostrarMensagem(mensagemCadastro, `Preencha os campos obrigatórios: ${faltando.join(", ")}.`, "erro");
+    return;
+  }
+
+  botao.disabled = true;
+  mostrarMensagem(mensagemCadastro, "Cadastrando...", "info");
+
+  try {
+    const resposta = await fetch(`${API_BASE}/api/itens`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(corpo),
+    });
+    const dados = await resposta.json().catch(() => ({}));
+
+    if (resposta.status !== 201) {
+      const detalhe = typeof dados.detail === "string" ? dados.detail : "";
+      const textos = {
+        400: `Dados inválidos. ${detalhe}`,
+        403: "Sem permissão: apenas o Ferramenteiro pode cadastrar itens.",
+        404: "Usuário não encontrado.",
+        409: `Já existe um item com o código Kardex ${corpo.codigo_kardex}.`,
+        422: "Dados inválidos. Confira os campos do formulário.",
+      };
+      mostrarMensagem(mensagemCadastro, textos[resposta.status] || `Erro ao cadastrar (HTTP ${resposta.status}).`, "erro");
+      return;
+    }
+
+    const item = dados.item;
+    let texto = `Item ${item.codigo_kardex} cadastrado em ${item.locacao?.endereco_formatado || "locação informada"}.`;
+    if (dados.divergencia_registrada) texto += " Divergência da conferência registrada.";
+
+    // Fecha o cadastro, mostra o item novo na busca (UC03: disponível na hora) e abre a ficha dele
+    modalCadastro.close();
+    campo.value = item.codigo_kardex;
+    buscar(campo.value);
+    abrirFicha(item.id, texto);
+  } catch (erro) {
+    mostrarMensagem(mensagemCadastro, "Não foi possível conectar à API para cadastrar.", "erro");
+    console.error(erro);
+  } finally {
+    botao.disabled = false;
+  }
+}
+
+formCadastro.addEventListener("submit", enviarCadastro);
+
+// Mostra o campo de observação só quando a divergência for marcada
+formCadastro.elements.divergencia_registrar.addEventListener("change", (evento) => {
+  document.getElementById("campo-divergencia-obs").hidden = !evento.target.checked;
+});
 
 document.getElementById("botao-novo-item").addEventListener("click", abrirCadastro);
 document.getElementById("cadastro-cancelar").addEventListener("click", () => modalCadastro.close());

@@ -168,6 +168,19 @@
         </label>
       </fieldset>
 
+      <fieldset class="cadastro__grupo">
+        <legend>Conferência</legend>
+        <label class="edicao__check">
+          <input type="checkbox" name="divergencia_registrar">
+          Registrar divergência ou inconsistência identificada na conferência física
+        </label>
+        <label class="campo" id="campo-divergencia-obs" hidden>
+          <span class="campo__rotulo">O que foi encontrado?</span>
+          <textarea class="campo__input campo__input--livre" name="divergencia_observacao" rows="2" maxlength="500"
+                    placeholder="Ex.: item estava na gaveta G03, etiqueta com código VE apagado"></textarea>
+        </label>
+      </fieldset>
+
       <p id="cadastro-mensagem" class="mensagem" role="alert" hidden></p>
 
       <div class="edicao__acoes">
