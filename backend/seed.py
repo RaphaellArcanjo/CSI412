@@ -7,6 +7,9 @@ os modelos de ``models.py``:
 - Incremento 1: itens, OPs, estações, locações e fichas técnicas.
 - Incremento 2: usuários fictícios (Ferramenteiro e Usuário de Consulta),
   ``ultima_atualizacao`` dos itens e registros iniciais de divergência.
+- Incremento 3: catálogo de OPs e estações (inclusive sem itens, para o
+  formulário de cadastro), ``tipo_item``, ``especificacoes_medidas`` e status
+  alinhados ao POST /api/itens (Disponível, Indisponível, Segregado).
 
 Uso (a partir da raiz do repositório)::
 
@@ -70,6 +73,10 @@ PERFIL_FERRAMENTEIRO = "Ferramenteiro"
 PERFIL_CONSULTA = "Usuário de Consulta"
 PERFIS_VALIDOS = {PERFIL_FERRAMENTEIRO, PERFIL_CONSULTA}
 
+# Incremento 3: mesmos valores aceitos pelo POST /api/itens e pelo formulário de cadastro.
+STATUS_VALIDOS = {"Disponível", "Indisponível", "Segregado"}
+TIPOS_ITEM_VALIDOS = {"Ferramenta", "Insumo"}
+
 
 # --------------------------------------------------------------------------- #
 # Leitura e validação
@@ -91,7 +98,7 @@ def endereco(locacao: dict) -> str:
 
 
 def carregar_base(caminho: Path = DADOS_PADRAO) -> dict[str, list[dict]]:
-    """Lê o JSON fictício completo (itens, usuários e divergências) e valida tudo."""
+    """Lê o JSON fictício completo (catálogo de OPs/estações, itens, usuários e divergências) e valida tudo."""
     with open(caminho, encoding="utf-8") as arquivo:
         conteudo = json.load(arquivo)
 
@@ -102,10 +109,13 @@ def carregar_base(caminho: Path = DADOS_PADRAO) -> dict[str, list[dict]]:
         "itens": conteudo["itens"],
         "usuarios": conteudo.get("usuarios", []),
         "divergencias": conteudo.get("divergencias", []),
+        "ops": conteudo.get("ops", []),
+        "estacoes": conteudo.get("estacoes", []),
     }
     validar_itens(base["itens"])
     validar_usuarios(base["usuarios"])
     validar_divergencias(base["divergencias"], base["itens"], base["usuarios"])
+    validar_catalogo(base["ops"], base["estacoes"])
     return base
 
 
@@ -137,6 +147,17 @@ def validar_itens(itens: list[dict]) -> None:
                 f"inválida (use {sorted(QUANTIDADES_VALIDAS)})."
             )
 
+        if item["status_disponibilidade"] not in STATUS_VALIDOS:
+            raise ValueError(
+                f"Item {item['id']}: status_disponibilidade '{item['status_disponibilidade']}' "
+                f"inválido (use {sorted(STATUS_VALIDOS)})."
+            )
+
+        if item.get("tipo_item") is not None and item["tipo_item"] not in TIPOS_ITEM_VALIDOS:
+            raise ValueError(
+                f"Item {item['id']}: tipo_item '{item['tipo_item']}' inválido (use {sorted(TIPOS_ITEM_VALIDOS)})."
+            )
+
         if item.get("ultima_atualizacao"):
             try:
                 parse_data_utc(item["ultima_atualizacao"])
@@ -151,6 +172,21 @@ def validar_itens(itens: list[dict]) -> None:
             raise ValueError(f"Código Kardex duplicado: {item['codigo_kardex']}")
         ids.add(item["id"])
         kardex.add(item["codigo_kardex"])
+
+
+def validar_catalogo(ops: list[dict], estacoes: list[dict]) -> None:
+    """Catálogo de apoio ao cadastro (UC03): códigos de OP e nomes de estação únicos e preenchidos."""
+    codigos = [op.get("codigo_op") for op in ops]
+    if any(not c for c in codigos):
+        raise ValueError("Toda OP do catálogo precisa de 'codigo_op'.")
+    if len(set(codigos)) != len(codigos):
+        raise ValueError("Há códigos de OP repetidos no catálogo.")
+
+    nomes = [e.get("nome") for e in estacoes]
+    if any(not n for n in nomes):
+        raise ValueError("Toda estação do catálogo precisa de 'nome'.")
+    if len(set(nomes)) != len(nomes):
+        raise ValueError("Há estações repetidas no catálogo.")
 
 
 def validar_usuarios(usuarios: list[dict]) -> None:
@@ -239,13 +275,26 @@ def validar_divergencias(divergencias: list[dict], itens: list[dict], usuarios: 
 # Gravação no banco
 # --------------------------------------------------------------------------- #
 
+def _somente_colunas_do_modelo(modelo, valores: dict) -> dict:
+    """Mantém só os campos que existem no modelo.
+
+    Permite rodar o mesmo seed antes e depois das colunas novas do Incremento 3
+    (``tipo_item``, ``especificacoes_medidas``, ``url_imagem_ilustrativa``,
+    ``observacoes_preparacao``) chegarem ao ``models.py``.
+    """
+    colunas = set(modelo.__table__.columns.keys())
+    return {k: v for k, v in valores.items() if k in colunas}
+
+
 def popular_banco(
     db: Session,
     itens: list[dict],
     usuarios: list[dict] | None = None,
     divergencias: list[dict] | None = None,
+    ops_catalogo: list[dict] | None = None,
+    estacoes_catalogo: list[dict] | None = None,
 ) -> int:
-    """Insere usuários, itens (com OP, estação, locação e ficha) e divergências; retorna o total de itens."""
+    """Insere catálogo de OPs/estações, usuários, itens (com locação e ficha) e divergências; retorna o total de itens."""
     for dados in usuarios or []:
         db.add(
             Usuario(
@@ -259,6 +308,18 @@ def popular_banco(
     ops: dict[str, OrdemProducao] = {}
     estacoes: dict[str, Estacao] = {}
     locacoes: dict[tuple[str, str, str], Locacao] = {}
+
+    # Catálogo de apoio ao cadastro (UC03): OPs e estações podem existir sem itens vinculados.
+    for dados in ops_catalogo or []:
+        ops[dados["codigo_op"]] = OrdemProducao(
+            codigo_op=dados["codigo_op"], descricao=dados.get("descricao") or "OP fictícia"
+        )
+        db.add(ops[dados["codigo_op"]])
+    for dados in estacoes_catalogo or []:
+        estacoes[dados["nome"]] = Estacao(
+            nome=dados["nome"], setor=dados.get("setor") or dados["nome"].rsplit(" ", 1)[0]
+        )
+        db.add(estacoes[dados["nome"]])
 
     for dados in itens:
         op = None
@@ -281,22 +342,39 @@ def popular_banco(
             locacao = Locacao(armario=loc["armario"], gaveta=loc["gaveta"], posicao=loc["posicao"])
             locacoes[chave_loc] = locacao
 
+        ficha = FichaTecnica(
+            **_somente_colunas_do_modelo(
+                FichaTecnica,
+                {
+                    "quantidade_padrao": dados["quantidade_padrao"],
+                    "imagem_url": dados.get("imagem_url"),
+                    "observacoes_tecnicas": dados.get("observacoes_tecnicas"),
+                    # Campos do Incremento 3 (ficha técnica do cadastro UC03)
+                    "especificacoes_medidas": dados.get("especificacoes_medidas"),
+                    "url_imagem_ilustrativa": dados.get("imagem_url"),
+                    "observacoes_preparacao": dados.get("observacoes_tecnicas"),
+                },
+            )
+        )
+
         ferramenta = FerramentaInsumo(
-            id=dados["id"],
-            codigo_kardex=dados["codigo_kardex"],
-            numero=dados["numero"],
-            codigo_ve=dados["codigo_ve"],
-            medida_oring=dados.get("medida_oring"),
-            descricao=dados["descricao"],
-            status_disponibilidade=dados["status_disponibilidade"],
-            ultima_atualizacao=parse_data_utc(dados.get("ultima_atualizacao")),
             ordem_producao=op,
             estacao=estacao,
             locacao=locacao,
-            ficha_tecnica=FichaTecnica(
-                quantidade_padrao=dados["quantidade_padrao"],
-                imagem_url=dados.get("imagem_url"),
-                observacoes_tecnicas=dados.get("observacoes_tecnicas"),
+            ficha_tecnica=ficha,
+            **_somente_colunas_do_modelo(
+                FerramentaInsumo,
+                {
+                    "id": dados["id"],
+                    "codigo_kardex": dados["codigo_kardex"],
+                    "numero": dados["numero"],
+                    "codigo_ve": dados["codigo_ve"],
+                    "medida_oring": dados.get("medida_oring"),
+                    "descricao": dados["descricao"],
+                    "tipo_item": dados.get("tipo_item"),
+                    "status_disponibilidade": dados["status_disponibilidade"],
+                    "ultima_atualizacao": parse_data_utc(dados.get("ultima_atualizacao")),
+                },
             ),
         )
         db.add(ferramenta)
@@ -346,11 +424,18 @@ def main(argv: list[str] | None = None) -> int:
         if existentes:
             print(f"Banco já possui {existentes} itens; nada foi inserido (--manter).")
             return 0
-        total = popular_banco(db, base["itens"], base["usuarios"], base["divergencias"])
+        total = popular_banco(
+            db,
+            base["itens"],
+            base["usuarios"],
+            base["divergencias"],
+            ops_catalogo=base["ops"],
+            estacoes_catalogo=base["estacoes"],
+        )
 
     print(
-        f"{total} itens, {len(base['usuarios'])} usuários e {len(base['divergencias'])} "
-        f"divergências fictícias inseridos em {engine.url.database}"
+        f"{total} itens, {len(base['usuarios'])} usuários, {len(base['divergencias'])} divergências, "
+        f"{len(base['ops'])} OPs e {len(base['estacoes'])} estações fictícias inseridos em {engine.url.database}"
     )
     return 0
 
