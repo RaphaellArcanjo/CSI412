@@ -229,6 +229,12 @@ body.perfil-ferramenteiro .so-ferramenteiro { display: revert; }
 .mensagem--erro { background: var(--warn-bg); color: var(--warn-text); }
 .mensagem--info { background: var(--loc-bg); color: var(--primary); }
 
+/* ---------- Botão de cadastro (Incremento 3) ---------- */
+.barra-acoes { margin: 4px 0 4px; }
+@media (max-width: 480px) {
+  .barra-acoes .botao { width: 100%; }
+}
+
 /* ---------- Histórico de divergências (Incremento 2) ---------- */
 .historico { border-top: 1px solid var(--border); padding-top: 12px; }
 .historico__titulo { margin: 0 0 8px; font-size: .95rem; }
