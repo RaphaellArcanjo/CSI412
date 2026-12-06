@@ -436,6 +436,46 @@ modal.addEventListener("click", (evento) => {
   if (evento.target === modal) modal.close();
 });
 
+/* ---------- Cadastro de item (UC03, só Ferramenteiro) ---------- */
+
+const modalCadastro = document.getElementById("modal-cadastro");
+const formCadastro = document.getElementById("form-cadastro");
+const mensagemCadastro = document.getElementById("cadastro-mensagem");
+
+// Preenche as sugestões de OP e Estação com o que já existe no banco.
+// Se falhar, o formulário continua funcionando (o campo aceita texto livre).
+async function carregarSugestoes(rota, idLista, campoTexto) {
+  try {
+    const resposta = await fetch(`${API_BASE}${rota}`);
+    if (!resposta.ok) throw new Error(`HTTP ${resposta.status}`);
+    const dados = await resposta.json();
+    document.getElementById(idLista).replaceChildren(
+      ...dados.map((d) => { const o = el("option"); o.value = d[campoTexto]; return o; }),
+    );
+  } catch (erro) {
+    console.error(erro);
+  }
+}
+
+function abrirCadastro() {
+  formCadastro.reset();
+  mensagemCadastro.hidden = true;
+  modalCadastro.showModal();
+  modalCadastro.scrollTop = 0;
+  formCadastro.elements.codigo_kardex.focus();
+  carregarSugestoes("/api/ops", "lista-ops", "codigo_op");
+  carregarSugestoes("/api/estacoes", "lista-estacoes", "nome");
+}
+
+// O envio (POST /api/itens) entra na próxima parte; por enquanto só impede recarregar a página
+formCadastro.addEventListener("submit", (evento) => evento.preventDefault());
+
+document.getElementById("botao-novo-item").addEventListener("click", abrirCadastro);
+document.getElementById("cadastro-cancelar").addEventListener("click", () => modalCadastro.close());
+modalCadastro.addEventListener("click", (evento) => {
+  if (evento.target === modalCadastro) modalCadastro.close();
+});
+
 /* ---------- Eventos ---------- */
 
 // Busca enquanto digita (espera 300 ms sem digitar)
