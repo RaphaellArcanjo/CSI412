@@ -47,6 +47,7 @@ class FerramentaInsumo(Base):
     codigo_ve = Column(String(50), index=True, nullable=True)
     medida_oring = Column(String(100), index=True, nullable=True)
     descricao = Column(String(255), nullable=False)
+    tipo_item = Column(String(50), nullable=True)
     status_disponibilidade = Column(
         String(50),
         nullable=False,
@@ -101,6 +102,9 @@ class FichaTecnica(Base):
         nullable=False,
     )
     quantidade_padrao = Column(Integer, nullable=False, default=1)
+    especificacoes_medidas = Column(Text, nullable=True)
+    url_imagem_ilustrativa = Column(String(500), nullable=True)
+    observacoes_preparacao = Column(Text, nullable=True)
     observacoes_tecnicas = Column(Text, nullable=True)
     imagem_url = Column(String(500), nullable=True)
 
@@ -124,6 +128,7 @@ class RegistroDivergencia(Base):
     id = Column(Integer, primary_key=True, index=True)
     valor_anterior = Column(String(150), nullable=True)
     valor_novo = Column(String(150), nullable=False)
+    observacao = Column(Text, nullable=True)
     data_resolucao = Column(
         DateTime,
         nullable=False,
