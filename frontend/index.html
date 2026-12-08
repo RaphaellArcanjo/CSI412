@@ -11,7 +11,7 @@
   <header class="topo">
     <div class="container">
       <h1 class="topo__titulo">Consultor de Ferramentas <span>GFER</span></h1>
-      <p class="topo__sub">Base 100% fictícia &middot; Incremento 2</p>
+      <p class="topo__sub">Base 100% fictícia &middot; Incremento 3</p>
       <label class="perfil">
         <span class="perfil__rotulo">Perfil</span>
         <select id="seletor-perfil" class="perfil__select">
@@ -35,6 +35,11 @@
       </div>
     </form>
 
+    <!-- UC03: só aparece para o perfil Ferramenteiro -->
+    <div class="barra-acoes so-ferramenteiro">
+      <button type="button" id="botao-novo-item" class="botao">+ Cadastrar ferramenta/insumo</button>
+    </div>
+
     <p id="status-busca" class="status" role="status" aria-live="polite"></p>
 
     <ul id="lista-resultados" class="resultados" aria-label="Resultados da busca"></ul>
@@ -46,6 +51,143 @@
       <button type="submit" class="modal__fechar" aria-label="Fechar ficha técnica">&times;</button>
     </form>
     <div id="ficha-conteudo" class="modal__corpo"></div>
+  </dialog>
+
+  <!-- UC03: cadastro de nova ferramenta/insumo (só Ferramenteiro) -->
+  <dialog id="modal-cadastro" class="modal" aria-labelledby="cadastro-titulo">
+    <form method="dialog" class="modal__cabecalho">
+      <h2 id="cadastro-titulo" class="modal__titulo">Cadastrar ferramenta/insumo</h2>
+      <button type="submit" class="modal__fechar" aria-label="Fechar cadastro">&times;</button>
+    </form>
+
+    <form id="form-cadastro" class="modal__corpo cadastro" novalidate autocomplete="off">
+      <fieldset class="cadastro__grupo">
+        <legend>Identificação</legend>
+        <div class="cadastro__grade">
+          <label class="campo">
+            <span class="campo__rotulo">Código Kardex *</span>
+            <input class="campo__input" name="codigo_kardex" required maxlength="50" placeholder="KDX-1050">
+          </label>
+          <label class="campo">
+            <span class="campo__rotulo">Número</span>
+            <input class="campo__input" name="numero" maxlength="50" placeholder="1050">
+          </label>
+          <label class="campo">
+            <span class="campo__rotulo">Código VE</span>
+            <input class="campo__input" name="codigo_ve" maxlength="50" placeholder="VE-90">
+          </label>
+          <label class="campo">
+            <span class="campo__rotulo">Medida O-ring</span>
+            <input class="campo__input campo__input--livre" name="medida_oring" maxlength="100" placeholder="14x2.5mm">
+          </label>
+        </div>
+        <label class="campo">
+          <span class="campo__rotulo">Descrição *</span>
+          <input class="campo__input campo__input--livre" name="descricao" required maxlength="255"
+                 placeholder="Fresa de topo metal duro Ø 10mm">
+        </label>
+        <div class="cadastro__grade">
+          <label class="campo">
+            <span class="campo__rotulo">Tipo</span>
+            <select class="campo__input campo__input--livre" name="tipo_item">
+              <option>Ferramenta</option>
+              <option>Insumo</option>
+            </select>
+          </label>
+          <label class="campo">
+            <span class="campo__rotulo">Quantidade padrão</span>
+            <select class="campo__input campo__input--livre" name="quantidade_padrao">
+              <option value="1">1 unidade</option>
+              <option value="5">Kit com 5</option>
+              <option value="10">Kit com 10</option>
+              <option value="20">Kit com 20</option>
+            </select>
+          </label>
+          <label class="campo">
+            <span class="campo__rotulo">Status</span>
+            <select class="campo__input campo__input--livre" name="status_disponibilidade">
+              <option>Disponível</option>
+              <option>Indisponível</option>
+              <option>Segregado</option>
+            </select>
+          </label>
+        </div>
+      </fieldset>
+
+      <fieldset class="cadastro__grupo">
+        <legend>Locação inicial *</legend>
+        <div class="edicao__campos">
+          <label class="campo">
+            <span class="campo__rotulo">Armário</span>
+            <input class="campo__input" name="armario" required maxlength="50" placeholder="A3">
+          </label>
+          <label class="campo">
+            <span class="campo__rotulo">Gaveta</span>
+            <input class="campo__input" name="gaveta" required maxlength="50" placeholder="G02">
+          </label>
+          <label class="campo">
+            <span class="campo__rotulo">Posição</span>
+            <input class="campo__input" name="posicao" required maxlength="50" placeholder="P01">
+          </label>
+        </div>
+      </fieldset>
+
+      <fieldset class="cadastro__grupo">
+        <legend>Vínculos</legend>
+        <div class="cadastro__grade">
+          <label class="campo">
+            <span class="campo__rotulo">OP</span>
+            <input class="campo__input" name="op" list="lista-ops" maxlength="50" placeholder="OP-2026-04">
+          </label>
+          <label class="campo">
+            <span class="campo__rotulo">Estação</span>
+            <input class="campo__input campo__input--livre" name="estacao" list="lista-estacoes" maxlength="100"
+                   placeholder="Fresagem 01">
+          </label>
+        </div>
+        <datalist id="lista-ops"></datalist>
+        <datalist id="lista-estacoes"></datalist>
+      </fieldset>
+
+      <fieldset class="cadastro__grupo">
+        <legend>Ficha técnica</legend>
+        <label class="campo">
+          <span class="campo__rotulo">Especificações / medidas</span>
+          <input class="campo__input campo__input--livre" name="especificacoes_medidas" maxlength="255"
+                 placeholder="Diâmetro 10mm, haste 10mm, 4 cortes">
+        </label>
+        <label class="campo">
+          <span class="campo__rotulo">Imagem ilustrativa (caminho)</span>
+          <input class="campo__input campo__input--livre" name="url_imagem_ilustrativa" maxlength="500"
+                 placeholder="/img/item19.png">
+        </label>
+        <label class="campo">
+          <span class="campo__rotulo">Observações de preparação</span>
+          <textarea class="campo__input campo__input--livre" name="observacoes_preparacao" rows="2" maxlength="1000"
+                    placeholder="Conferir batimento radial antes da montagem"></textarea>
+        </label>
+      </fieldset>
+
+      <fieldset class="cadastro__grupo">
+        <legend>Conferência</legend>
+        <label class="edicao__check">
+          <input type="checkbox" name="divergencia_registrar">
+          Registrar divergência ou inconsistência identificada na conferência física
+        </label>
+        <label class="campo" id="campo-divergencia-obs" hidden>
+          <span class="campo__rotulo">O que foi encontrado?</span>
+          <textarea class="campo__input campo__input--livre" name="divergencia_observacao" rows="2" maxlength="500"
+                    placeholder="Ex.: item estava na gaveta G03, etiqueta com código VE apagado"></textarea>
+        </label>
+      </fieldset>
+
+      <p id="cadastro-mensagem" class="mensagem" role="alert" hidden></p>
+
+      <div class="edicao__acoes">
+        <button type="submit" class="botao">Cadastrar</button>
+        <button type="button" class="botao botao--secundario" id="cadastro-cancelar">Cancelar</button>
+      </div>
+    </form>
   </dialog>
 
   <script src="js/app.js"></script>
