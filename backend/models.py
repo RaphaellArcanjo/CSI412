@@ -53,6 +53,7 @@ class FerramentaInsumo(Base):
         nullable=False,
         default="Disponível",
     )
+    motivo_segregacao = Column(Text, nullable=True)
     ultima_atualizacao = Column(
         DateTime,
         nullable=True,

@@ -38,6 +38,7 @@ class ItemResponse(BaseModel):
     locacao: LocacaoResponse | None = None
     quantidade_padrao: int | None = None
     status_disponibilidade: str
+    motivo_segregacao: str | None = None
     imagem_url: str | None = None
     ficha_tecnica: FichaTecnicaResponse | None = None
     ultima_atualizacao: str | None = None
@@ -219,6 +220,7 @@ def _base_item_dict(item: FerramentaInsumo) -> dict:
         "locacao": locacao_obj,
         "quantidade_padrao": ficha.quantidade_padrao if ficha is not None else None,
         "status_disponibilidade": item.status_disponibilidade or "Disponível",
+        "motivo_segregacao": item.motivo_segregacao,
         "imagem_url": imagem_url,
         "ficha_tecnica": ficha_obj,
         "ultima_atualizacao": _formatar_timestamp_utc(item.ultima_atualizacao),

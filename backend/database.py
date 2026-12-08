@@ -41,6 +41,7 @@ _COLUNAS_COMPATIBILIDADE: dict[str, tuple[tuple[str, str], ...]] = {
     "ferramentas_insumos": (
         ("ultima_atualizacao", "DATETIME"),
         ("tipo_item", "VARCHAR(50)"),
+        ("motivo_segregacao", "TEXT"),
     ),
     "fichas_tecnicas": (
         ("especificacoes_medidas", "TEXT"),
