@@ -51,6 +51,29 @@ function estaDisponivel(item) {
   return status.startsWith("dispon");
 }
 
+// UC04: cada status tem sua cor e seu texto de alerta
+// "disponivel" (verde), "indisponivel" (vermelho), "segregado" (laranja)
+function tipoStatus(item) {
+  const status = (item.status_disponibilidade || "")
+    .normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
+  if (status.startsWith("dispon")) return "disponivel";
+  if (status.startsWith("segreg")) return "segregado";
+  return "indisponivel";
+}
+
+function montarBadge(item) {
+  const tipo = tipoStatus(item);
+  const texto = item.status_disponibilidade || "Indisponível";
+  return el("span", `badge badge--${tipo}`, texto);
+}
+
+function textoAlertaStatus(item) {
+  const tipo = tipoStatus(item);
+  const motivo = item.motivo_segregacao ? ` Motivo: ${item.motivo_segregacao}.` : "";
+  if (tipo === "segregado") return `Item SEGREGADO — bloqueado para uso.${motivo} Não entregar no balcão.`;
+  return `Item INDISPONÍVEL.${motivo} Não entregar no balcão.`;
+}
+
 // Cria um elemento com classe e texto (textContent evita injeção de HTML)
 function el(tag, classe, texto) {
   const e = document.createElement(tag);
@@ -83,20 +106,21 @@ function montarCodigos(item) {
 }
 
 function montarItem(item) {
-  const disponivel = estaDisponivel(item);
+  const tipo = tipoStatus(item);
 
-  const botao = el("button", "item" + (disponivel ? "" : " item--indisponivel"));
+  const botao = el("button", `item item--${tipo}`);
   botao.type = "button";
   botao.dataset.id = item.id;
 
-  const badge = disponivel
-    ? el("span", "badge badge--ok", "Disponível")
-    : el("span", "badge badge--alerta", `${item.status_disponibilidade || "Indisponível"} — segregado`);
-
   const rodape = el("span", "item__rodape");
-  rodape.append(badge, el("span", "locacao", formatarLocacao(item.locacao)));
+  rodape.append(montarBadge(item), el("span", "locacao", formatarLocacao(item.locacao)));
 
   botao.append(el("span", "item__desc", item.descricao), montarCodigos(item), rodape);
+
+  // Motivo aparece no card para quem está no balcão ver sem abrir a ficha
+  if (tipo !== "disponivel" && item.motivo_segregacao) {
+    botao.append(el("span", "item__motivo", `Motivo: ${item.motivo_segregacao}`));
+  }
 
   const li = el("li");
   li.append(botao);
@@ -182,8 +206,7 @@ function montarFicha(item) {
   ficha.append(img, el("p", "ficha__desc", item.descricao));
 
   if (!estaDisponivel(item)) {
-    ficha.append(el("div", "ficha__alerta",
-      `Atenção: item ${item.status_disponibilidade || "indisponível"} — segregado para manutenção ou afiação. Não entregar no balcão.`));
+    ficha.append(el("div", `ficha__alerta ficha__alerta--${tipoStatus(item)}`, textoAlertaStatus(item)));
   }
 
   const destaques = el("div", "ficha__destaques");
