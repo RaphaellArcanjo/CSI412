@@ -214,7 +214,7 @@ function montarFicha(item) {
     montarDestaque("Locação (Armário–Gaveta–Posição)", formatarLocacao(item.locacao)),
     montarDestaque("Quantidade padrão", formatarQuantidade(item.quantidade_padrao)),
   );
-  ficha.append(destaques, montarEdicaoLocacao(item));
+  ficha.append(destaques, montarEdicaoLocacao(item), montarEdicaoStatus(item));
 
   const dados = el("dl", "ficha__dados");
   [
@@ -290,6 +290,72 @@ async function carregarDivergencias(id) {
     console.error(erro);
     return null;
   }
+}
+
+/* ---------- Alterar disponibilidade / segregação (UC04, só Ferramenteiro) ---------- */
+
+const STATUS_OPCOES = ["Disponível", "Indisponível", "Segregado"];
+
+function montarEdicaoStatus(item) {
+  const secao = el("section", "edicao so-ferramenteiro");
+  const botaoAbrir = el("button", "botao botao--secundario", "Alterar disponibilidade");
+  botaoAbrir.type = "button";
+
+  const formStatus = el("form", "edicao__form");
+  formStatus.hidden = true;
+  formStatus.noValidate = true;
+
+  const campoStatus = el("label", "campo");
+  const select = el("select", "campo__input campo__input--livre");
+  select.name = "status_disponibilidade";
+  STATUS_OPCOES.forEach((s) => select.append(el("option", null, s)));
+  select.value = STATUS_OPCOES.includes(item.status_disponibilidade) ? item.status_disponibilidade : "Indisponível";
+  campoStatus.append(el("span", "campo__rotulo", "Novo status"), select);
+
+  // Motivo: obrigatório quando o item sai de "Disponível"
+  const campoMotivo = el("label", "campo");
+  const motivo = el("textarea", "campo__input campo__input--livre");
+  motivo.name = "motivo_segregacao";
+  motivo.rows = 2;
+  motivo.maxLength = 255;
+  motivo.placeholder = "Ex.: Calibração vencida — bloqueado para uso em linha";
+  motivo.value = item.motivo_segregacao || "";
+  campoMotivo.append(el("span", "campo__rotulo", "Motivo (quebra, desgaste, calibração, bloqueio...) *"), motivo);
+
+  const atualizarMotivo = () => { campoMotivo.hidden = select.value === "Disponível"; };
+  select.addEventListener("change", atualizarMotivo);
+  atualizarMotivo();
+
+  const mensagem = el("p", "mensagem");
+  mensagem.setAttribute("role", "alert");
+  mensagem.hidden = true;
+
+  const acoes = el("div", "edicao__acoes");
+  const salvar = el("button", "botao", "Salvar status");
+  salvar.type = "submit";
+  const cancelar = el("button", "botao botao--secundario", "Cancelar");
+  cancelar.type = "button";
+  acoes.append(salvar, cancelar);
+
+  formStatus.append(campoStatus, campoMotivo, mensagem, acoes);
+  secao.append(botaoAbrir, formStatus);
+
+  botaoAbrir.addEventListener("click", () => {
+    botaoAbrir.hidden = true;
+    formStatus.hidden = false;
+    select.focus();
+  });
+  cancelar.addEventListener("click", () => {
+    formStatus.reset();
+    atualizarMotivo();
+    mensagem.hidden = true;
+    formStatus.hidden = true;
+    botaoAbrir.hidden = false;
+  });
+  // Envio para a API entra na próxima parte
+  formStatus.addEventListener("submit", (evento) => evento.preventDefault());
+
+  return secao;
 }
 
 /* ---------- Editar locação (UC02, só Ferramenteiro) ---------- */

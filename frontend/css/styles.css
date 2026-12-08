@@ -229,6 +229,7 @@ body.perfil-ferramenteiro .so-ferramenteiro { display: revert; }
 .edicao__check { display: flex; gap: 8px; align-items: flex-start; font-size: .9rem; }
 .edicao__check input { margin-top: 3px; }
 .edicao__acoes { display: flex; flex-wrap: wrap; gap: 8px; }
+.edicao + .edicao { margin-top: -6px; } /* locação e status ficam próximos */
 
 .mensagem { margin: 0; padding: 10px 12px; border-radius: 8px; font-size: .9rem; font-weight: 600; }
 .mensagem--ok { background: var(--ok-bg); color: var(--ok-text); }
