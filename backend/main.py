@@ -17,6 +17,12 @@ try:
         listar_ordens_producao,
     )
     from .database import get_db, init_db
+    from .disponibilidade import (
+        DisponibilidadeUpdateRequest,
+        DisponibilidadeUpdateResponse,
+        ErroValidacaoDisponibilidade,
+        alterar_disponibilidade,
+    )
     from .locacao import (
         ErroValidacaoLocacao,
         LocacaoUpdateRequest,
@@ -49,6 +55,12 @@ except ImportError:
         listar_ordens_producao,
     )
     from database import get_db, init_db
+    from disponibilidade import (
+        DisponibilidadeUpdateRequest,
+        DisponibilidadeUpdateResponse,
+        ErroValidacaoDisponibilidade,
+        alterar_disponibilidade,
+    )
     from locacao import (
         ErroValidacaoLocacao,
         LocacaoUpdateRequest,
@@ -80,10 +92,10 @@ app = FastAPI(
     title="Consultor de Ferramentas GFER - API",
     description=(
         "API de busca normalizada (UC01), ficha técnica, atualização de "
-        "locação com registro de divergências (UC02) e cadastro de itens (UC03) "
-        "usando dados fictícios."
+        "locação com registro de divergências (UC02), cadastro de itens (UC03) "
+        "e gestão de disponibilidade/segregação (UC04) usando dados fictícios."
     ),
-    version="3.0.0",
+    version="4.0.0",
     lifespan=lifespan,
 )
 
@@ -221,3 +233,29 @@ def obter_estacoes(
 ) -> list[EstacaoResponse]:
     """Lista as estações existentes para apoio ao formulário de cadastro."""
     return listar_estacoes(db=db)
+
+
+@app.patch(
+    "/api/itens/{item_id}/disponibilidade",
+    response_model=DisponibilidadeUpdateResponse,
+    tags=["Disponibilidade e Segregação (UC04)"],
+)
+@app.patch(
+    "/itens/{item_id}/disponibilidade",
+    response_model=DisponibilidadeUpdateResponse,
+    tags=["Disponibilidade e Segregação (UC04)"],
+)
+def atualizar_disponibilidade_item(
+    item_id: int,
+    dados: DisponibilidadeUpdateRequest,
+    db: Session = Depends(get_db),
+) -> DisponibilidadeUpdateResponse:
+    """Atualiza o status de disponibilidade e o motivo de segregação de um item (UC04)."""
+    try:
+        return alterar_disponibilidade(item_id=item_id, dados=dados, db=db)
+    except RecursoNaoEncontradoError as erro:
+        raise HTTPException(status_code=404, detail=str(erro)) from erro
+    except PermissaoNegadaError as erro:
+        raise HTTPException(status_code=403, detail=str(erro)) from erro
+    except ErroValidacaoDisponibilidade as erro:
+        raise HTTPException(status_code=400, detail=str(erro)) from erro
