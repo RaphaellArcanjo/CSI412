@@ -37,7 +37,14 @@ def _client_com_banco(db_path: Path, base: dict[str, list[dict]]):
 
     database.Base.metadata.create_all(bind=engine)
     with TestingSession() as db:
-        seed.popular_banco(db, base["itens"], base["usuarios"], base["divergencias"])
+        seed.popular_banco(
+            db,
+            base["itens"],
+            base["usuarios"],
+            base["divergencias"],
+            ops_catalogo=base["ops"],
+            estacoes_catalogo=base["estacoes"],
+        )
 
     def _get_db_teste():
         db = TestingSession()
@@ -69,6 +76,6 @@ def client(tmp_path_factory, base_ficticia):
 
 @pytest.fixture
 def client_isolado(tmp_path, base_ficticia):
-    """Banco novo a cada teste, para testes que ALTERAM dados (PATCH de locação)."""
+    """Banco novo a cada teste, para testes que ALTERAM dados (PATCH de locação, POST de cadastro)."""
     with _client_com_banco(tmp_path / "gfer_isolado.db", base_ficticia) as c:
         yield c
