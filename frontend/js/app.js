@@ -352,10 +352,64 @@ function montarEdicaoStatus(item) {
     formStatus.hidden = true;
     botaoAbrir.hidden = false;
   });
-  // Envio para a API entra na próxima parte
-  formStatus.addEventListener("submit", (evento) => evento.preventDefault());
+  formStatus.addEventListener("submit", (evento) => {
+    evento.preventDefault();
+    salvarStatus(item.id, formStatus, mensagem, salvar);
+  });
 
   return secao;
+}
+
+// Rota do UC04 (backend do Raphaell). Se ele usar outro caminho, troque só aqui.
+const ROTA_DISPONIBILIDADE = (id) => `/api/itens/${encodeURIComponent(id)}/disponibilidade`;
+
+async function salvarStatus(id, formStatus, mensagem, botaoSalvar) {
+  const status = formStatus.elements.status_disponibilidade.value;
+  const motivo = formStatus.elements.motivo_segregacao.value.trim();
+
+  if (status !== "Disponível" && !motivo) {
+    mostrarMensagem(mensagem, "Informe o motivo da indisponibilidade/segregação.", "erro");
+    return;
+  }
+
+  const corpo = {
+    usuario_id: PERFIS[perfilAtual()].usuario_id,
+    status_disponibilidade: status,
+    motivo_segregacao: status === "Disponível" ? null : motivo,
+  };
+
+  botaoSalvar.disabled = true;
+  mostrarMensagem(mensagem, "Salvando...", "info");
+
+  try {
+    const resposta = await fetch(`${API_BASE}${ROTA_DISPONIBILIDADE(id)}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(corpo),
+    });
+    const dados = await resposta.json().catch(() => ({}));
+
+    if (!resposta.ok) {
+      const detalhe = typeof dados.detail === "string" ? dados.detail : "";
+      const textos = {
+        400: `Dados inválidos. ${detalhe}`,
+        403: "Sem permissão: apenas o Ferramenteiro pode alterar a disponibilidade.",
+        404: "Item ou usuário não encontrado.",
+        422: "Dados inválidos. Confira o status e o motivo.",
+      };
+      mostrarMensagem(mensagem, textos[resposta.status] || `Erro ao salvar (HTTP ${resposta.status}).`, "erro");
+      return;
+    }
+
+    const novoStatus = dados.status_disponibilidade || status;
+    await abrirFicha(id, `Status alterado para ${novoStatus}.`); // ficha com o estado novo
+    buscar(campo.value);                                         // lista com o badge novo
+  } catch (erro) {
+    mostrarMensagem(mensagem, "Não foi possível conectar à API para salvar.", "erro");
+    console.error(erro);
+  } finally {
+    botaoSalvar.disabled = false;
+  }
 }
 
 /* ---------- Editar locação (UC02, só Ferramenteiro) ---------- */
