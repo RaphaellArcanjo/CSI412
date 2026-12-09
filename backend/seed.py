@@ -10,6 +10,8 @@ os modelos de ``models.py``:
 - Incremento 3: catálogo de OPs e estações (inclusive sem itens, para o
   formulário de cadastro), ``tipo_item``, ``especificacoes_medidas`` e status
   alinhados ao POST /api/itens (Disponível, Indisponível, Segregado).
+- Incremento 4: ``motivo_segregacao`` preenchido nos itens indisponíveis ou
+  segregados (quebra, desgaste, calibração ou falta de estoque).
 
 Uso (a partir da raiz do repositório)::
 
@@ -151,6 +153,14 @@ def validar_itens(itens: list[dict]) -> None:
             raise ValueError(
                 f"Item {item['id']}: status_disponibilidade '{item['status_disponibilidade']}' "
                 f"inválido (use {sorted(STATUS_VALIDOS)})."
+            )
+
+        motivo = (item.get("motivo_segregacao") or "").strip()
+        if item["status_disponibilidade"] == "Disponível" and motivo:
+            raise ValueError(f"Item {item['id']}: item Disponível não deve ter motivo_segregacao.")
+        if item["status_disponibilidade"] in {"Indisponível", "Segregado"} and not motivo:
+            raise ValueError(
+                f"Item {item['id']}: status '{item['status_disponibilidade']}' exige motivo_segregacao."
             )
 
         if item.get("tipo_item") is not None and item["tipo_item"] not in TIPOS_ITEM_VALIDOS:
@@ -373,6 +383,7 @@ def popular_banco(
                     "descricao": dados["descricao"],
                     "tipo_item": dados.get("tipo_item"),
                     "status_disponibilidade": dados["status_disponibilidade"],
+                    "motivo_segregacao": dados.get("motivo_segregacao"),
                     "ultima_atualizacao": parse_data_utc(dados.get("ultima_atualizacao")),
                 },
             ),
