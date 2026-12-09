@@ -1,6 +1,5 @@
 """Domínio, schemas Pydantic e serialização para Gestão de Disponibilidade e Segregação (UC04).
 
-Etapa 1 + Etapa 2:
 - Contratos de entrada e saída para alteração de disponibilidade e segregação.
 - Regra de domínio ``alterar_disponibilidade`` (alias ``alterarDisponibilidade``) com
   verificação de usuário/perfil ``Ferramenteiro``, validação de status permitidos,
@@ -9,9 +8,9 @@ Etapa 1 + Etapa 2:
 
 from contextlib import contextmanager
 from datetime import datetime, timezone
-from typing import Iterator
+from typing import Any, Iterator
 
-from pydantic import BaseModel
+from pydantic import BaseModel, field_validator
 from sqlalchemy.orm import Session
 
 try:
@@ -53,6 +52,13 @@ class DisponibilidadeUpdateRequest(BaseModel):
     usuario_id: int
     status_disponibilidade: str
     motivo_segregacao: str | None = None
+
+    @field_validator("usuario_id", mode="before")
+    @classmethod
+    def _rejeitar_bool_usuario_id(cls, valor: Any) -> Any:
+        if isinstance(valor, bool):
+            raise ValueError("usuario_id deve ser um número inteiro, não booleano.")
+        return valor
 
 
 class DisponibilidadeUpdateResponse(BaseModel):
