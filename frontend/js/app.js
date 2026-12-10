@@ -173,6 +173,98 @@ async function buscar(termo) {
   }
 }
 
+/* ---------- Favoritos (UC05) ---------- */
+
+// Rotas do UC05 (backend do Raphaell). Se ele usar outros caminhos, troque só aqui.
+const ROTAS_UC05 = {
+  favoritos: (usuarioId) => `/api/favoritos?usuario_id=${encodeURIComponent(usuarioId)}`,
+  alternarFavorito: () => "/api/favoritos",
+  historico: (usuarioId) => `/api/historico?usuario_id=${encodeURIComponent(usuarioId)}`,
+};
+
+const listaFavoritos = document.getElementById("lista-favoritos");
+let favoritosIds = new Set();
+
+function usuarioAtualId() {
+  return PERFIS[perfilAtual()].usuario_id;
+}
+
+// Aceita tanto a lista de itens quanto registros { item_id, item: {...} }
+function normalizarFavorito(registro) {
+  const item = registro.item || registro;
+  return { ...item, id: item.id ?? registro.item_id };
+}
+
+function montarChip(texto, titulo, aoClicar) {
+  const li = el("li");
+  const chip = el("button", "chip", texto);
+  chip.type = "button";
+  if (titulo) chip.title = titulo;
+  chip.addEventListener("click", aoClicar);
+  li.append(chip);
+  return li;
+}
+
+function renderizarFavoritos(favoritos) {
+  if (favoritos === null) {
+    listaFavoritos.replaceChildren(el("li", "rapido__vazio", "Favoritos indisponíveis no momento."));
+    return;
+  }
+  if (favoritos.length === 0) {
+    listaFavoritos.replaceChildren(el("li", "rapido__vazio", "Nenhum favorito ainda. Abra uma ficha e toque em ☆ Favoritar."));
+    return;
+  }
+  listaFavoritos.replaceChildren(...favoritos.map((f) => {
+    const rotulo = [f.codigo_kardex, f.locacao && formatarLocacao(f.locacao)].filter(Boolean).join(" · ");
+    return montarChip(rotulo || `Item ${f.id}`, f.descricao, () => abrirFicha(f.id));
+  }));
+}
+
+async function carregarFavoritos() {
+  try {
+    const resposta = await fetch(`${API_BASE}${ROTAS_UC05.favoritos(usuarioAtualId())}`);
+    if (!resposta.ok) throw new Error(`HTTP ${resposta.status}`);
+    const favoritos = (await resposta.json()).map(normalizarFavorito);
+    favoritosIds = new Set(favoritos.map((f) => f.id));
+    renderizarFavoritos(favoritos);
+  } catch (erro) {
+    console.error(erro);
+    renderizarFavoritos(null);
+  }
+}
+
+function atualizarBotaoFavorito(botao, favorito) {
+  botao.textContent = favorito ? "★ Favorito" : "☆ Favoritar";
+  botao.setAttribute("aria-pressed", String(favorito));
+  botao.classList.toggle("favorito--ativo", favorito);
+}
+
+function montarBotaoFavorito(item) {
+  const botao = el("button", "favorito");
+  botao.type = "button";
+  atualizarBotaoFavorito(botao, favoritosIds.has(item.id));
+
+  botao.addEventListener("click", async () => {
+    botao.disabled = true;
+    try {
+      const resposta = await fetch(`${API_BASE}${ROTAS_UC05.alternarFavorito()}`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ usuario_id: usuarioAtualId(), item_id: item.id }),
+      });
+      if (!resposta.ok) throw new Error(`HTTP ${resposta.status}`);
+      await carregarFavoritos(); // a lista do backend é a fonte da verdade
+      atualizarBotaoFavorito(botao, favoritosIds.has(item.id));
+    } catch (erro) {
+      console.error(erro);
+      botao.textContent = "Erro ao favoritar — tente de novo";
+    } finally {
+      botao.disabled = false;
+    }
+  });
+  return botao;
+}
+
 /* ---------- Ficha Técnica (modal) ---------- */
 
 const modal = document.getElementById("modal-ficha");
@@ -203,7 +295,7 @@ function montarFicha(item) {
   img.src = resolverImagem(item.imagem_url || item.ficha_tecnica?.url_imagem_ilustrativa);
   img.alt = `Imagem ilustrativa: ${item.descricao}`;
   img.addEventListener("error", () => { img.src = IMAGEM_PADRAO; }, { once: true });
-  ficha.append(img, el("p", "ficha__desc", item.descricao));
+  ficha.append(img, el("p", "ficha__desc", item.descricao), montarBotaoFavorito(item));
 
   if (!estaDisponivel(item)) {
     ficha.append(el("div", `ficha__alerta ficha__alerta--${tipoStatus(item)}`, textoAlertaStatus(item)));
@@ -748,5 +840,9 @@ lista.addEventListener("click", (evento) => {
   if (botao) abrirFicha(botao.dataset.id);
 });
 
-// Ao abrir a página, já mostra a lista completa
+// Favoritos são por usuário: recarrega ao trocar de perfil
+seletorPerfil.addEventListener("change", carregarFavoritos);
+
+// Ao abrir a página, já mostra a lista completa e os favoritos
 buscar("");
+carregarFavoritos();
