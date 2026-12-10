@@ -182,8 +182,8 @@ async function buscar(termo, { registrar = false } = {}) {
 // Rotas do UC05 (backend do Raphaell). Se ele usar outros caminhos, troque só aqui.
 const ROTAS_UC05 = {
   favoritos: (usuarioId) => `/api/favoritos?usuario_id=${encodeURIComponent(usuarioId)}`,
-  alternarFavorito: () => "/api/favoritos",
-  historico: (usuarioId) => `/api/historico?usuario_id=${encodeURIComponent(usuarioId)}`,
+  alternarFavorito: () => "/api/favoritos/alternar", // POST /api/favoritos só adiciona; /alternar marca e desmarca
+  historico: (usuarioId) => `/api/historico-buscas?usuario_id=${encodeURIComponent(usuarioId)}`,
 };
 
 const listaFavoritos = document.getElementById("lista-favoritos");
