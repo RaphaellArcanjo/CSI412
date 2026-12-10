@@ -42,7 +42,6 @@ img { max-width: 100%; display: block; }
 .topo { background: var(--primary); color: #fff; padding: 16px 0 14px; }
 .topo__titulo { margin: 0; font-size: 1.25rem; }
 .topo__titulo span { opacity: .8; }
-.topo__sub { margin: 2px 0 0; font-size: .8rem; opacity: .8; }
 
 /* Seletor de perfil (Incremento 2) */
 .perfil { display: flex; align-items: center; gap: 8px; margin-top: 10px; font-size: .85rem; }
