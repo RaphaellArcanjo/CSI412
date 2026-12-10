@@ -138,13 +138,16 @@ function renderizarLista(itens) {
 
 /* ---------- Busca na API ---------- */
 
-async function buscar(termo) {
+// registrar = true só em buscas confirmadas (Enter, botão ou busca recente):
+// manda o usuario_id para o backend registrar no histórico (<<include>> do UC01)
+async function buscar(termo, { registrar = false } = {}) {
   if (controladorAtual) controladorAtual.abort();
   controladorAtual = new AbortController();
 
   const termoLimpo = termo.trim();
+  const usuario = registrar ? `&usuario_id=${encodeURIComponent(usuarioAtualId())}` : "";
   const url = termoLimpo
-    ? `${API_BASE}/busca?q=${encodeURIComponent(termoLimpo)}`
+    ? `${API_BASE}/busca?q=${encodeURIComponent(termoLimpo)}${usuario}`
     : `${API_BASE}/itens`;
 
   mostrarStatus("Buscando...");
@@ -165,6 +168,7 @@ async function buscar(termo) {
       mostrarStatus(`${itens.length} ${plural} em ${ms} ms`);
     }
     renderizarLista(itens);
+    if (registrar && termoLimpo) carregarHistorico(); // mostra a busca que acabou de ser registrada
   } catch (erro) {
     if (erro.name === "AbortError") return; // busca substituída por outra mais nova
     lista.replaceChildren();
@@ -263,6 +267,55 @@ function montarBotaoFavorito(item) {
     }
   });
   return botao;
+}
+
+/* ---------- Histórico recente de buscas (UC05) ---------- */
+
+const listaRecentes = document.getElementById("lista-recentes");
+const LIMITE_RECENTES = 10; // UC05: últimas 10 consultas, da mais recente para a mais antiga
+
+// Remove termos repetidos (KDX-1020 e kdx1020 contam como o mesmo) e limita a 10
+function filtrarRecentes(registros) {
+  const vistos = new Set();
+  return [...registros]
+    .sort((a, b) => String(b.consultado_em || "").localeCompare(String(a.consultado_em || "")))
+    .filter((r) => {
+      const chave = (r.termo_busca || "").toLowerCase().replace(/[^a-z0-9]/g, "");
+      if (!chave || vistos.has(chave)) return false;
+      vistos.add(chave);
+      return true;
+    })
+    .slice(0, LIMITE_RECENTES);
+}
+
+function renderizarRecentes(registros) {
+  if (registros === null) {
+    listaRecentes.replaceChildren(el("li", "rapido__vazio", "Histórico indisponível no momento."));
+    return;
+  }
+  if (registros.length === 0) {
+    listaRecentes.replaceChildren(el("li", "rapido__vazio", "Nenhuma busca recente."));
+    return;
+  }
+  listaRecentes.replaceChildren(...registros.map((r) => {
+    const total = Number.isInteger(r.total_resultados) ? ` (${r.total_resultados})` : "";
+    const quando = formatarDataHora(r.consultado_em);
+    return montarChip(`${r.termo_busca}${total}`, quando ? `Buscado em ${quando}` : "", () => {
+      campo.value = r.termo_busca;
+      buscar(r.termo_busca, { registrar: true });
+    });
+  }));
+}
+
+async function carregarHistorico() {
+  try {
+    const resposta = await fetch(`${API_BASE}${ROTAS_UC05.historico(usuarioAtualId())}`);
+    if (!resposta.ok) throw new Error(`HTTP ${resposta.status}`);
+    renderizarRecentes(filtrarRecentes(await resposta.json()));
+  } catch (erro) {
+    console.error(erro);
+    renderizarRecentes(null);
+  }
 }
 
 /* ---------- Ficha Técnica (modal) ---------- */
@@ -831,7 +884,7 @@ campo.addEventListener("input", () => {
 form.addEventListener("submit", (evento) => {
   evento.preventDefault();
   clearTimeout(timerDigitacao);
-  buscar(campo.value);
+  buscar(campo.value, { registrar: true }); // busca confirmada entra no histórico
 });
 
 // Clique em um item da lista abre a ficha técnica
@@ -840,9 +893,13 @@ lista.addEventListener("click", (evento) => {
   if (botao) abrirFicha(botao.dataset.id);
 });
 
-// Favoritos são por usuário: recarrega ao trocar de perfil
-seletorPerfil.addEventListener("change", carregarFavoritos);
+// Favoritos e histórico são por usuário: recarrega ao trocar de perfil
+seletorPerfil.addEventListener("change", () => {
+  carregarFavoritos();
+  carregarHistorico();
+});
 
-// Ao abrir a página, já mostra a lista completa e os favoritos
+// Ao abrir a página, já mostra a lista completa, os favoritos e as buscas recentes
 buscar("");
 carregarFavoritos();
+carregarHistorico();
