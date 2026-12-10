@@ -1,5 +1,5 @@
 {
-  "aviso": "DADOS 100% FICTICIOS para os Incrementos 1 a 3 do Consultor de Ferramentas GFER. Nenhum codigo, OP, estacao, locacao, descricao, especificacao, usuario ou divergencia corresponde a dado real da empresa.",
+  "aviso": "DADOS 100% FICTICIOS para os Incrementos 1 a 4 do Consultor de Ferramentas GFER. Nenhum codigo, OP, estacao, locacao, descricao, especificacao, usuario ou divergencia corresponde a dado real da empresa.",
   "ops": [
     {"codigo_op": "OP-2026-01", "descricao": "Lote fictício de eixos torneados"},
     {"codigo_op": "OP-2026-02", "descricao": "Lote fictício de flanges furadas e roscadas"},
@@ -48,6 +48,7 @@
       "locacao": { "armario": "A1", "gaveta": "G03", "posicao": "P05" },
       "quantidade_padrao": 10,
       "status_disponibilidade": "Disponível",
+      "motivo_segregacao": null,
       "imagem_url": "/img/placeholder.svg",
       "ultima_atualizacao": "2026-11-18T13:20:00Z",
       "observacoes_tecnicas": "Usar em acabamento de aço carbono. Trocar a aresta ao primeiro sinal de lascamento."
@@ -66,6 +67,7 @@
       "locacao": { "armario": "A1", "gaveta": "G03", "posicao": "P06" },
       "quantidade_padrao": 10,
       "status_disponibilidade": "Disponível",
+      "motivo_segregacao": null,
       "imagem_url": "/img/placeholder.svg",
       "ultima_atualizacao": "2026-11-10T08:00:00Z",
       "observacoes_tecnicas": "Compatível com o cabeçote fresador fictício CF-40."
@@ -84,6 +86,7 @@
       "locacao": { "armario": "A1", "gaveta": "G01", "posicao": "P02" },
       "quantidade_padrao": 5,
       "status_disponibilidade": "Disponível",
+      "motivo_segregacao": null,
       "imagem_url": "/img/placeholder.svg",
       "ultima_atualizacao": "2026-11-10T08:15:00Z",
       "observacoes_tecnicas": "Pré-furo para rosca M10. Utilizar fluido refrigerante."
@@ -102,6 +105,7 @@
       "locacao": { "armario": "A1", "gaveta": "G01", "posicao": "P03" },
       "quantidade_padrao": 5,
       "status_disponibilidade": "Indisponível",
+      "motivo_segregacao": "Estoque zerado no armário — reposição solicitada",
       "imagem_url": "/img/placeholder.svg",
       "ultima_atualizacao": "2026-11-12T14:30:00Z",
       "observacoes_tecnicas": "Item em falta no armário. Solicitar ao almoxarifado fictício."
@@ -120,6 +124,7 @@
       "locacao": { "armario": "A2", "gaveta": "G02", "posicao": "P01" },
       "quantidade_padrao": 1,
       "status_disponibilidade": "Disponível",
+      "motivo_segregacao": null,
       "imagem_url": "/img/placeholder.svg",
       "ultima_atualizacao": "2026-11-11T09:00:00Z",
       "observacoes_tecnicas": "Fixar em mandril hidráulico. Balanço máximo de 30 mm."
@@ -138,6 +143,7 @@
       "locacao": { "armario": "A2", "gaveta": "G02", "posicao": "P02" },
       "quantidade_padrao": 1,
       "status_disponibilidade": "Segregado",
+      "motivo_segregacao": "Desgaste na aresta de corte — enviada para afiação",
       "imagem_url": "/img/placeholder.svg",
       "ultima_atualizacao": "2026-11-13T10:45:00Z",
       "observacoes_tecnicas": "Indicada para acabamento de superfícies 3D."
@@ -156,6 +162,7 @@
       "locacao": { "armario": "A3", "gaveta": "G05", "posicao": "P10" },
       "quantidade_padrao": 20,
       "status_disponibilidade": "Disponível",
+      "motivo_segregacao": null,
       "imagem_url": "/img/placeholder.svg",
       "ultima_atualizacao": "2026-11-14T07:50:00Z",
       "observacoes_tecnicas": "Lubrificar com graxa de silicone antes da montagem."
@@ -174,6 +181,7 @@
       "locacao": { "armario": "A3", "gaveta": "G05", "posicao": "P11" },
       "quantidade_padrao": 20,
       "status_disponibilidade": "Disponível",
+      "motivo_segregacao": null,
       "imagem_url": "/img/placeholder.svg",
       "ultima_atualizacao": "2026-11-19T09:05:00Z",
       "observacoes_tecnicas": "Resistente a óleo e alta temperatura (até 200 °C)."
@@ -192,6 +200,7 @@
       "locacao": { "armario": "A3", "gaveta": "G06", "posicao": "P01" },
       "quantidade_padrao": 10,
       "status_disponibilidade": "Indisponível",
+      "motivo_segregacao": "Lote retido aguardando inspeção de recebimento",
       "imagem_url": "/img/placeholder.svg",
       "ultima_atualizacao": "2026-11-15T15:10:00Z",
       "observacoes_tecnicas": "Kit com 10 unidades. Conferir a medida antes de retirar."
@@ -210,6 +219,7 @@
       "locacao": { "armario": "A2", "gaveta": "G04", "posicao": "P03" },
       "quantidade_padrao": 5,
       "status_disponibilidade": "Disponível",
+      "motivo_segregacao": null,
       "imagem_url": "/img/placeholder.svg",
       "ultima_atualizacao": "2026-11-11T11:20:00Z",
       "observacoes_tecnicas": "Pré-furo de 6,8 mm. Usar óleo de corte para roscamento."
@@ -228,6 +238,7 @@
       "locacao": { "armario": "A2", "gaveta": "G04", "posicao": "P04" },
       "quantidade_padrao": 1,
       "status_disponibilidade": "Disponível",
+      "motivo_segregacao": null,
       "imagem_url": "/img/placeholder.svg",
       "ultima_atualizacao": "2026-11-16T13:00:00Z",
       "observacoes_tecnicas": "Usar com desandador de cossinete Ø 38 mm."
@@ -246,6 +257,7 @@
       "locacao": { "armario": "A4", "gaveta": "G01", "posicao": "P01" },
       "quantidade_padrao": 1,
       "status_disponibilidade": "Disponível",
+      "motivo_segregacao": null,
       "imagem_url": "/img/placeholder.svg",
       "ultima_atualizacao": "2026-11-17T08:40:00Z",
       "observacoes_tecnicas": "Fazer teste de som antes da montagem. Rotação máxima indicada no rótulo."
@@ -264,6 +276,7 @@
       "locacao": { "armario": "A4", "gaveta": "G01", "posicao": "P02" },
       "quantidade_padrao": 10,
       "status_disponibilidade": "Indisponível",
+      "motivo_segregacao": "Saldo esgotado após consumo da OP-2026-06",
       "imagem_url": "/img/placeholder.svg",
       "ultima_atualizacao": "2026-11-25T08:10:00Z",
       "observacoes_tecnicas": "Uso em esmerilhadeira angular com proteção instalada."
@@ -282,6 +295,7 @@
       "locacao": { "armario": "A3", "gaveta": "G02", "posicao": "P07" },
       "quantidade_padrao": 5,
       "status_disponibilidade": "Disponível",
+      "motivo_segregacao": null,
       "imagem_url": "/img/placeholder.svg",
       "ultima_atualizacao": "2026-11-17T16:25:00Z",
       "observacoes_tecnicas": "Substituir em conjunto com o anel raspador."
@@ -300,6 +314,7 @@
       "locacao": { "armario": "A4", "gaveta": "G03", "posicao": "P05" },
       "quantidade_padrao": 1,
       "status_disponibilidade": "Disponível",
+      "motivo_segregacao": null,
       "imagem_url": "/img/placeholder.svg",
       "ultima_atualizacao": "2026-11-20T10:00:00Z",
       "observacoes_tecnicas": "Item de uso geral, sem OP vinculada."
@@ -318,6 +333,7 @@
       "locacao": { "armario": "A4", "gaveta": "G06", "posicao": "P02" },
       "quantidade_padrao": 1,
       "status_disponibilidade": "Disponível",
+      "motivo_segregacao": null,
       "imagem_url": "/img/placeholder.svg",
       "ultima_atualizacao": "2026-11-22T09:30:00Z",
       "observacoes_tecnicas": "Zerar antes de cada medição. Devolver no estojo."
@@ -335,7 +351,8 @@
       "estacao": "Inspeção 01",
       "locacao": { "armario": "A4", "gaveta": "G06", "posicao": "P03" },
       "quantidade_padrao": 1,
-      "status_disponibilidade": "Indisponível",
+      "status_disponibilidade": "Segregado",
+      "motivo_segregacao": "Calibração externa em andamento — bloqueado para uso em linha",
       "imagem_url": "/img/placeholder.svg",
       "ultima_atualizacao": "2026-11-26T11:30:00Z",
       "observacoes_tecnicas": "Em calibração externa (fictícia)."
@@ -354,6 +371,7 @@
       "locacao": { "armario": "A1", "gaveta": "G04", "posicao": "P01" },
       "quantidade_padrao": 1,
       "status_disponibilidade": "Disponível",
+      "motivo_segregacao": null,
       "imagem_url": "/img/placeholder.svg",
       "ultima_atualizacao": "2026-11-24T14:05:00Z",
       "observacoes_tecnicas": "Compatível com o inserto KDX-1020."
