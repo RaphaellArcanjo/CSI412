@@ -51,6 +51,29 @@ function estaDisponivel(item) {
   return status.startsWith("dispon");
 }
 
+// UC04: cada status tem sua cor e seu texto de alerta
+// "disponivel" (verde), "indisponivel" (vermelho), "segregado" (laranja)
+function tipoStatus(item) {
+  const status = (item.status_disponibilidade || "")
+    .normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
+  if (status.startsWith("dispon")) return "disponivel";
+  if (status.startsWith("segreg")) return "segregado";
+  return "indisponivel";
+}
+
+function montarBadge(item) {
+  const tipo = tipoStatus(item);
+  const texto = item.status_disponibilidade || "Indisponível";
+  return el("span", `badge badge--${tipo}`, texto);
+}
+
+function textoAlertaStatus(item) {
+  const tipo = tipoStatus(item);
+  const motivo = item.motivo_segregacao ? ` Motivo: ${item.motivo_segregacao}.` : "";
+  if (tipo === "segregado") return `Item SEGREGADO — bloqueado para uso.${motivo} Não entregar no balcão.`;
+  return `Item INDISPONÍVEL.${motivo} Não entregar no balcão.`;
+}
+
 // Cria um elemento com classe e texto (textContent evita injeção de HTML)
 function el(tag, classe, texto) {
   const e = document.createElement(tag);
@@ -83,20 +106,21 @@ function montarCodigos(item) {
 }
 
 function montarItem(item) {
-  const disponivel = estaDisponivel(item);
+  const tipo = tipoStatus(item);
 
-  const botao = el("button", "item" + (disponivel ? "" : " item--indisponivel"));
+  const botao = el("button", `item item--${tipo}`);
   botao.type = "button";
   botao.dataset.id = item.id;
 
-  const badge = disponivel
-    ? el("span", "badge badge--ok", "Disponível")
-    : el("span", "badge badge--alerta", `${item.status_disponibilidade || "Indisponível"} — segregado`);
-
   const rodape = el("span", "item__rodape");
-  rodape.append(badge, el("span", "locacao", formatarLocacao(item.locacao)));
+  rodape.append(montarBadge(item), el("span", "locacao", formatarLocacao(item.locacao)));
 
   botao.append(el("span", "item__desc", item.descricao), montarCodigos(item), rodape);
+
+  // Motivo aparece no card para quem está no balcão ver sem abrir a ficha
+  if (tipo !== "disponivel" && item.motivo_segregacao) {
+    botao.append(el("span", "item__motivo", `Motivo: ${item.motivo_segregacao}`));
+  }
 
   const li = el("li");
   li.append(botao);
@@ -182,8 +206,7 @@ function montarFicha(item) {
   ficha.append(img, el("p", "ficha__desc", item.descricao));
 
   if (!estaDisponivel(item)) {
-    ficha.append(el("div", "ficha__alerta",
-      `Atenção: item ${item.status_disponibilidade || "indisponível"} — segregado para manutenção ou afiação. Não entregar no balcão.`));
+    ficha.append(el("div", `ficha__alerta ficha__alerta--${tipoStatus(item)}`, textoAlertaStatus(item)));
   }
 
   const destaques = el("div", "ficha__destaques");
@@ -191,7 +214,7 @@ function montarFicha(item) {
     montarDestaque("Locação (Armário–Gaveta–Posição)", formatarLocacao(item.locacao)),
     montarDestaque("Quantidade padrão", formatarQuantidade(item.quantidade_padrao)),
   );
-  ficha.append(destaques, montarEdicaoLocacao(item));
+  ficha.append(destaques, montarEdicaoLocacao(item), montarEdicaoStatus(item));
 
   const dados = el("dl", "ficha__dados");
   [
@@ -266,6 +289,126 @@ async function carregarDivergencias(id) {
   } catch (erro) {
     console.error(erro);
     return null;
+  }
+}
+
+/* ---------- Alterar disponibilidade / segregação (UC04, só Ferramenteiro) ---------- */
+
+const STATUS_OPCOES = ["Disponível", "Indisponível", "Segregado"];
+
+function montarEdicaoStatus(item) {
+  const secao = el("section", "edicao so-ferramenteiro");
+  const botaoAbrir = el("button", "botao botao--secundario", "Alterar disponibilidade");
+  botaoAbrir.type = "button";
+
+  const formStatus = el("form", "edicao__form");
+  formStatus.hidden = true;
+  formStatus.noValidate = true;
+
+  const campoStatus = el("label", "campo");
+  const select = el("select", "campo__input campo__input--livre");
+  select.name = "status_disponibilidade";
+  STATUS_OPCOES.forEach((s) => select.append(el("option", null, s)));
+  select.value = STATUS_OPCOES.includes(item.status_disponibilidade) ? item.status_disponibilidade : "Indisponível";
+  campoStatus.append(el("span", "campo__rotulo", "Novo status"), select);
+
+  // Motivo: obrigatório quando o item sai de "Disponível"
+  const campoMotivo = el("label", "campo");
+  const motivo = el("textarea", "campo__input campo__input--livre");
+  motivo.name = "motivo_segregacao";
+  motivo.rows = 2;
+  motivo.maxLength = 255;
+  motivo.placeholder = "Ex.: Calibração vencida — bloqueado para uso em linha";
+  motivo.value = item.motivo_segregacao || "";
+  campoMotivo.append(el("span", "campo__rotulo", "Motivo (quebra, desgaste, calibração, bloqueio...) *"), motivo);
+
+  const atualizarMotivo = () => { campoMotivo.hidden = select.value === "Disponível"; };
+  select.addEventListener("change", atualizarMotivo);
+  atualizarMotivo();
+
+  const mensagem = el("p", "mensagem");
+  mensagem.setAttribute("role", "alert");
+  mensagem.hidden = true;
+
+  const acoes = el("div", "edicao__acoes");
+  const salvar = el("button", "botao", "Salvar status");
+  salvar.type = "submit";
+  const cancelar = el("button", "botao botao--secundario", "Cancelar");
+  cancelar.type = "button";
+  acoes.append(salvar, cancelar);
+
+  formStatus.append(campoStatus, campoMotivo, mensagem, acoes);
+  secao.append(botaoAbrir, formStatus);
+
+  botaoAbrir.addEventListener("click", () => {
+    botaoAbrir.hidden = true;
+    formStatus.hidden = false;
+    select.focus();
+  });
+  cancelar.addEventListener("click", () => {
+    formStatus.reset();
+    atualizarMotivo();
+    mensagem.hidden = true;
+    formStatus.hidden = true;
+    botaoAbrir.hidden = false;
+  });
+  formStatus.addEventListener("submit", (evento) => {
+    evento.preventDefault();
+    salvarStatus(item.id, formStatus, mensagem, salvar);
+  });
+
+  return secao;
+}
+
+// Rota do UC04 (backend do Raphaell). Se ele usar outro caminho, troque só aqui.
+const ROTA_DISPONIBILIDADE = (id) => `/api/itens/${encodeURIComponent(id)}/disponibilidade`;
+
+async function salvarStatus(id, formStatus, mensagem, botaoSalvar) {
+  const status = formStatus.elements.status_disponibilidade.value;
+  const motivo = formStatus.elements.motivo_segregacao.value.trim();
+
+  if (status !== "Disponível" && !motivo) {
+    mostrarMensagem(mensagem, "Informe o motivo da indisponibilidade/segregação.", "erro");
+    return;
+  }
+
+  const corpo = {
+    usuario_id: PERFIS[perfilAtual()].usuario_id,
+    status_disponibilidade: status,
+    motivo_segregacao: status === "Disponível" ? null : motivo,
+  };
+
+  botaoSalvar.disabled = true;
+  mostrarMensagem(mensagem, "Salvando...", "info");
+
+  try {
+    const resposta = await fetch(`${API_BASE}${ROTA_DISPONIBILIDADE(id)}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(corpo),
+    });
+    const dados = await resposta.json().catch(() => ({}));
+
+    if (!resposta.ok) {
+      const detalhe = typeof dados.detail === "string" ? dados.detail : "";
+      const textos = {
+        400: `Dados inválidos. ${detalhe}`,
+        403: "Sem permissão: apenas o Ferramenteiro pode alterar a disponibilidade.",
+        404: "Item ou usuário não encontrado.",
+        422: "Dados inválidos. Confira o status e o motivo.",
+      };
+      mostrarMensagem(mensagem, textos[resposta.status] || `Erro ao salvar (HTTP ${resposta.status}).`, "erro");
+      return;
+    }
+
+    const novoStatus = dados.status_disponibilidade || status;
+    await abrirFicha(id, `Status alterado para ${novoStatus}.`); // ficha com o estado novo
+    buscar(campo.value);                                         // lista com o badge novo
+  } catch (erro) {
+    mostrarMensagem(mensagem, "Não foi possível conectar à API para salvar.", "erro");
+    console.error(erro);
+  } finally {
+    botaoSalvar.disabled = false;
   }
 }
 
