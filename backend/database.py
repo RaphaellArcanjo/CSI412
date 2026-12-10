@@ -51,6 +51,16 @@ _COLUNAS_COMPATIBILIDADE: dict[str, tuple[tuple[str, str], ...]] = {
     "registros_divergencias": (
         ("observacao", "TEXT"),
     ),
+    "favoritos": (
+        ("criado_em", "DATETIME"),
+    ),
+    "historico_buscas": (
+        ("usuario_id", "INTEGER"),
+        ("termo_busca", "VARCHAR(255)"),
+        ("filtros", "TEXT"),
+        ("total_resultados", "INTEGER"),
+        ("consultado_em", "DATETIME"),
+    ),
 }
 
 
@@ -77,6 +87,32 @@ def _garantir_colunas_compativeis(bind_engine: Engine) -> None:
                 )
 
 
+def _garantir_indices_compativeis(bind_engine: Engine) -> None:
+    """Garante restrições/índices de unicidade em tabelas já existentes de forma idempotente."""
+    inspector = inspect(bind_engine)
+    if not inspector.has_table("favoritos"):
+        return
+
+    colunas_alvo = ("usuario_id", "item_id")
+    possui_unique = any(
+        tuple(uc.get("column_names") or ()) == colunas_alvo
+        for uc in inspector.get_unique_constraints("favoritos")
+    ) or any(
+        bool(idx.get("unique")) and tuple(idx.get("column_names") or ()) == colunas_alvo
+        for idx in inspector.get_indexes("favoritos")
+    )
+    if possui_unique:
+        return
+
+    with bind_engine.begin() as conn:
+        conn.execute(
+            text(
+                "CREATE UNIQUE INDEX IF NOT EXISTS uq_favoritos_usuario_item "
+                "ON favoritos (usuario_id, item_id)"
+            )
+        )
+
+
 def _garantir_colunas_incremento2(bind_engine: Engine) -> None:
     """Alias mantido por compatibilidade com chamadas anteriores."""
     _garantir_colunas_compativeis(bind_engine)
@@ -94,6 +130,7 @@ def init_db(bind_engine: Engine = engine) -> None:
 
     Base.metadata.create_all(bind=bind_engine)
     _garantir_colunas_compativeis(bind_engine)
+    _garantir_indices_compativeis(bind_engine)
 
 
 if __name__ == "__main__":

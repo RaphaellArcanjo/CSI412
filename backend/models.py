@@ -1,4 +1,15 @@
-from sqlalchemy import Column, DateTime, ForeignKey, Integer, String, Text, func
+from datetime import datetime, timezone
+
+from sqlalchemy import (
+    Column,
+    DateTime,
+    ForeignKey,
+    Integer,
+    String,
+    Text,
+    UniqueConstraint,
+    func,
+)
 from sqlalchemy.orm import relationship
 
 try:
@@ -90,6 +101,11 @@ class FerramentaInsumo(Base):
         back_populates="ferramenta",
         cascade="all, delete-orphan",
     )
+    favoritos = relationship(
+        "Favorito",
+        back_populates="item",
+        cascade="all, delete-orphan",
+    )
 
 
 class FichaTecnica(Base):
@@ -121,6 +137,15 @@ class Usuario(Base):
     perfil = Column(String(50), nullable=True, default="Operador")
 
     divergencias = relationship("RegistroDivergencia", back_populates="usuario")
+    favoritos = relationship(
+        "Favorito",
+        back_populates="usuario",
+        cascade="all, delete-orphan",
+    )
+    historico_buscas = relationship(
+        "HistoricoBusca",
+        back_populates="usuario",
+    )
 
 
 class RegistroDivergencia(Base):
@@ -150,3 +175,62 @@ class RegistroDivergencia(Base):
 
     ferramenta = relationship("FerramentaInsumo", back_populates="divergencias")
     usuario = relationship("Usuario", back_populates="divergencias")
+
+
+def _agora_utc_naive() -> datetime:
+    """Retorna o timestamp UTC atual sem microssegundos e sem tzinfo para armazenamento SQLite."""
+    return datetime.now(timezone.utc).replace(microsecond=0, tzinfo=None)
+
+
+class Favorito(Base):
+    __tablename__ = "favoritos"
+    __table_args__ = (
+        UniqueConstraint("usuario_id", "item_id", name="uq_favoritos_usuario_item"),
+    )
+
+    id = Column(Integer, primary_key=True, index=True)
+    usuario_id = Column(
+        Integer,
+        ForeignKey("usuarios.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    item_id = Column(
+        Integer,
+        ForeignKey("ferramentas_insumos.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    criado_em = Column(
+        DateTime,
+        nullable=False,
+        default=_agora_utc_naive,
+        server_default=func.now(),
+    )
+
+    usuario = relationship("Usuario", back_populates="favoritos")
+    item = relationship("FerramentaInsumo", back_populates="favoritos")
+
+
+class HistoricoBusca(Base):
+    __tablename__ = "historico_buscas"
+
+    id = Column(Integer, primary_key=True, index=True)
+    usuario_id = Column(
+        Integer,
+        ForeignKey("usuarios.id", ondelete="SET NULL"),
+        nullable=True,
+        index=True,
+    )
+    termo_busca = Column(String(255), nullable=False, default="", index=True)
+    filtros = Column(Text, nullable=True)
+    total_resultados = Column(Integer, nullable=False, default=0)
+    consultado_em = Column(
+        DateTime,
+        nullable=False,
+        default=_agora_utc_naive,
+        server_default=func.now(),
+        index=True,
+    )
+
+    usuario = relationship("Usuario", back_populates="historico_buscas")
