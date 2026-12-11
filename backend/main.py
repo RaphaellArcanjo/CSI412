@@ -23,6 +23,18 @@ try:
         ErroValidacaoDisponibilidade,
         alterar_disponibilidade,
     )
+    from .favoritos_historico import (
+        ErroValidacaoFavoritoHistorico,
+        FavoritoRequest,
+        FavoritoResponse,
+        HistoricoBuscaResponse,
+        LIMITE_PADRAO_HISTORICO,
+        alternar_favorito,
+        favoritar_item,
+        listar_favoritos,
+        listar_historico_buscas,
+        remover_favorito,
+    )
     from .locacao import (
         ErroValidacaoLocacao,
         LocacaoUpdateRequest,
@@ -61,6 +73,18 @@ except ImportError:
         ErroValidacaoDisponibilidade,
         alterar_disponibilidade,
     )
+    from favoritos_historico import (
+        ErroValidacaoFavoritoHistorico,
+        FavoritoRequest,
+        FavoritoResponse,
+        HistoricoBuscaResponse,
+        LIMITE_PADRAO_HISTORICO,
+        alternar_favorito,
+        favoritar_item,
+        listar_favoritos,
+        listar_historico_buscas,
+        remover_favorito,
+    )
     from locacao import (
         ErroValidacaoLocacao,
         LocacaoUpdateRequest,
@@ -91,11 +115,12 @@ async def lifespan(_app: FastAPI):
 app = FastAPI(
     title="Consultor de Ferramentas GFER - API",
     description=(
-        "API de busca normalizada (UC01), ficha técnica, atualização de "
-        "locação com registro de divergências (UC02), cadastro de itens (UC03) "
-        "e gestão de disponibilidade/segregação (UC04) usando dados fictícios."
+        "API de busca normalizada com rastreabilidade (UC01), ficha técnica, "
+        "atualização de locação com registro de divergências (UC02), cadastro de "
+        "itens (UC03), gestão de disponibilidade/segregação (UC04) e favoritos/"
+        "histórico recente de buscas (UC05) usando dados fictícios."
     ),
-    version="4.0.0",
+    version="5.0.0",
     lifespan=lifespan,
 )
 
@@ -123,9 +148,19 @@ def listar_ou_buscar_itens(
     ),
     limit: int = Query(default=100, ge=1, le=500, description="Limite de resultados"),
     offset: int = Query(default=0, ge=0, description="Deslocamento para paginação"),
+    usuario_id: int | None = Query(
+        default=None,
+        description="ID opcional do usuário para registrar a busca no histórico recente (UC05)",
+    ),
     db: Session = Depends(get_db),
 ) -> list[ItemResponse]:
-    itens = search_items(db=db, q=q, limit=limit, offset=offset)
+    itens = search_items(
+        db=db,
+        q=q,
+        limit=limit,
+        offset=offset,
+        usuario_id=usuario_id,
+    )
     return [serialize_item(item) for item in itens]
 
 
@@ -258,4 +293,140 @@ def atualizar_disponibilidade_item(
     except PermissaoNegadaError as erro:
         raise HTTPException(status_code=403, detail=str(erro)) from erro
     except ErroValidacaoDisponibilidade as erro:
+        raise HTTPException(status_code=400, detail=str(erro)) from erro
+
+
+@app.get(
+    "/api/favoritos",
+    response_model=list[FavoritoResponse],
+    tags=["Favoritos e Histórico (UC05)"],
+)
+@app.get(
+    "/favoritos",
+    response_model=list[FavoritoResponse],
+    tags=["Favoritos e Histórico (UC05)"],
+)
+def obter_favoritos_usuario(
+    usuario_id: int = Query(..., description="ID do usuário para listar favoritos"),
+    db: Session = Depends(get_db),
+) -> list[FavoritoResponse]:
+    """Lista os itens favoritados por um usuário ordenados do mais recente ao mais antigo (UC05)."""
+    try:
+        return listar_favoritos(db=db, usuario_id=usuario_id)
+    except RecursoNaoEncontradoError as erro:
+        raise HTTPException(status_code=404, detail=str(erro)) from erro
+    except ErroValidacaoFavoritoHistorico as erro:
+        raise HTTPException(status_code=400, detail=str(erro)) from erro
+
+
+@app.post(
+    "/api/favoritos",
+    response_model=FavoritoResponse,
+    tags=["Favoritos e Histórico (UC05)"],
+)
+@app.post(
+    "/favoritos",
+    response_model=FavoritoResponse,
+    tags=["Favoritos e Histórico (UC05)"],
+)
+def adicionar_favorito(
+    dados: FavoritoRequest,
+    db: Session = Depends(get_db),
+) -> FavoritoResponse:
+    """Adiciona um item aos favoritos do usuário de forma idempotente (UC05)."""
+    try:
+        return favoritar_item(
+            db=db,
+            usuario_id=dados.usuario_id,
+            item_id=dados.item_id,
+        )
+    except RecursoNaoEncontradoError as erro:
+        raise HTTPException(status_code=404, detail=str(erro)) from erro
+    except ErroValidacaoFavoritoHistorico as erro:
+        raise HTTPException(status_code=400, detail=str(erro)) from erro
+
+
+@app.post(
+    "/api/favoritos/alternar",
+    response_model=FavoritoResponse,
+    tags=["Favoritos e Histórico (UC05)"],
+)
+@app.post(
+    "/favoritos/alternar",
+    response_model=FavoritoResponse,
+    tags=["Favoritos e Histórico (UC05)"],
+)
+def alternar_favorito_item(
+    dados: FavoritoRequest,
+    db: Session = Depends(get_db),
+) -> FavoritoResponse:
+    """Alterna o estado de favorito de um item para o usuário (UC05)."""
+    try:
+        return alternar_favorito(
+            db=db,
+            usuario_id=dados.usuario_id,
+            item_id=dados.item_id,
+        )
+    except RecursoNaoEncontradoError as erro:
+        raise HTTPException(status_code=404, detail=str(erro)) from erro
+    except ErroValidacaoFavoritoHistorico as erro:
+        raise HTTPException(status_code=400, detail=str(erro)) from erro
+
+
+@app.delete(
+    "/api/favoritos/{item_id}",
+    response_model=FavoritoResponse,
+    tags=["Favoritos e Histórico (UC05)"],
+)
+@app.delete(
+    "/favoritos/{item_id}",
+    response_model=FavoritoResponse,
+    tags=["Favoritos e Histórico (UC05)"],
+)
+def excluir_favorito(
+    item_id: int,
+    usuario_id: int = Query(..., description="ID do usuário dono do favorito"),
+    db: Session = Depends(get_db),
+) -> FavoritoResponse:
+    """Remove um item dos favoritos do usuário de forma idempotente (UC05)."""
+    try:
+        return remover_favorito(
+            db=db,
+            usuario_id=usuario_id,
+            item_id=item_id,
+        )
+    except RecursoNaoEncontradoError as erro:
+        raise HTTPException(status_code=404, detail=str(erro)) from erro
+    except ErroValidacaoFavoritoHistorico as erro:
+        raise HTTPException(status_code=400, detail=str(erro)) from erro
+
+
+@app.get(
+    "/api/historico-buscas",
+    response_model=list[HistoricoBuscaResponse],
+    tags=["Favoritos e Histórico (UC05)"],
+)
+@app.get(
+    "/historico-buscas",
+    response_model=list[HistoricoBuscaResponse],
+    tags=["Favoritos e Histórico (UC05)"],
+)
+def obter_historico_buscas_usuario(
+    usuario_id: int = Query(..., description="ID do usuário para consultar histórico recente"),
+    limite: int = Query(
+        default=LIMITE_PADRAO_HISTORICO,
+        description="Quantidade máxima de buscas recentes retornadas (1 a 50)",
+    ),
+    db: Session = Depends(get_db),
+) -> list[HistoricoBuscaResponse]:
+    """Retorna o histórico recente de buscas de um usuário ordenado da mais recente para a mais antiga (UC05)."""
+    try:
+        return listar_historico_buscas(
+            db=db,
+            usuario_id=usuario_id,
+            limite=limite,
+        )
+    except RecursoNaoEncontradoError as erro:
+        raise HTTPException(status_code=404, detail=str(erro)) from erro
+    except ErroValidacaoFavoritoHistorico as erro:
         raise HTTPException(status_code=400, detail=str(erro)) from erro

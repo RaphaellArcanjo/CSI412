@@ -1,5 +1,6 @@
 from datetime import datetime, timezone
 import re
+from typing import Any
 import unicodedata
 
 from pydantic import BaseModel
@@ -72,13 +73,48 @@ def _ensure_norm_function(db: Session) -> None:
         raw_conn.create_function("gfer_norm", 1, normalize_text)
 
 
+def _registrar_historico_busca(
+    db: Session,
+    *,
+    usuario_id: int | None,
+    termo_busca: str,
+    filtros: dict[str, Any],
+    total_resultados: int,
+) -> None:
+    """Aciona o <<include>> Registrar Histórico de Buscas sem interromper o UC01."""
+    try:
+        from .favoritos_historico import registrar_busca
+    except ImportError:
+        from favoritos_historico import registrar_busca
+
+    try:
+        registrar_busca(
+            db=db,
+            usuario_id=usuario_id,
+            termo_busca=termo_busca,
+            filtros=filtros,
+            total_resultados=total_resultados,
+        )
+    except Exception:
+        # Garante que falhas no registro de histórico nunca quebrem a busca (UC01).
+        db.rollback()
+
+
 def search_items(
     db: Session,
     q: str | None = None,
     limit: int = 100,
     offset: int = 0,
+    usuario_id: int | None = None,
+    filtros: dict[str, Any] | None = None,
+    registrar_historico: bool = True,
 ) -> list[FerramentaInsumo]:
-    """Busca itens nos 8 campos combinados (UC01) aplicando normalização."""
+    """Busca itens nos 8 campos combinados (UC01) aplicando normalização e registrando histórico."""
+    termo_registrado = " ".join(q.strip().split()) if (q is not None and q.strip()) else ""
+    filtros_aplicados: dict[str, Any] = dict(filtros) if isinstance(filtros, dict) else {}
+    filtros_aplicados.setdefault("limit", limit)
+    filtros_aplicados.setdefault("offset", offset)
+
     if q is None or not q.strip():
         stmt = (
             select(FerramentaInsumo)
@@ -92,51 +128,62 @@ def search_items(
             .offset(offset)
             .limit(limit)
         )
-        return list(db.scalars(stmt).unique().all())
+        itens = list(db.scalars(stmt).unique().all())
+    else:
+        norm_q = normalize_text(q)
+        if not norm_q:
+            itens = []
+        else:
+            _ensure_norm_function(db)
 
-    norm_q = normalize_text(q)
-    if not norm_q:
-        return []
-
-    _ensure_norm_function(db)
-
-    locacao_combinada = (
-        func.coalesce(Locacao.armario, "")
-        + func.coalesce(Locacao.gaveta, "")
-        + func.coalesce(Locacao.posicao, "")
-    )
-
-    stmt = (
-        select(FerramentaInsumo)
-        .outerjoin(FerramentaInsumo.ordem_producao)
-        .outerjoin(FerramentaInsumo.estacao)
-        .outerjoin(FerramentaInsumo.locacao)
-        .options(
-            contains_eager(FerramentaInsumo.ordem_producao),
-            contains_eager(FerramentaInsumo.estacao),
-            contains_eager(FerramentaInsumo.locacao),
-            joinedload(FerramentaInsumo.ficha_tecnica),
-        )
-        .where(
-            or_(
-                func.gfer_norm(OrdemProducao.codigo_op).contains(norm_q, autoescape=True),
-                func.gfer_norm(Estacao.nome).contains(norm_q, autoescape=True),
-                func.gfer_norm(Locacao.armario).contains(norm_q, autoescape=True),
-                func.gfer_norm(Locacao.gaveta).contains(norm_q, autoescape=True),
-                func.gfer_norm(Locacao.posicao).contains(norm_q, autoescape=True),
-                func.gfer_norm(locacao_combinada).contains(norm_q, autoescape=True),
-                func.gfer_norm(FerramentaInsumo.codigo_kardex).contains(norm_q, autoescape=True),
-                func.gfer_norm(FerramentaInsumo.numero).contains(norm_q, autoescape=True),
-                func.gfer_norm(FerramentaInsumo.codigo_ve).contains(norm_q, autoescape=True),
-                func.gfer_norm(FerramentaInsumo.medida_oring).contains(norm_q, autoescape=True),
-                func.gfer_norm(FerramentaInsumo.descricao).contains(norm_q, autoescape=True),
+            locacao_combinada = (
+                func.coalesce(Locacao.armario, "")
+                + func.coalesce(Locacao.gaveta, "")
+                + func.coalesce(Locacao.posicao, "")
             )
+
+            stmt = (
+                select(FerramentaInsumo)
+                .outerjoin(FerramentaInsumo.ordem_producao)
+                .outerjoin(FerramentaInsumo.estacao)
+                .outerjoin(FerramentaInsumo.locacao)
+                .options(
+                    contains_eager(FerramentaInsumo.ordem_producao),
+                    contains_eager(FerramentaInsumo.estacao),
+                    contains_eager(FerramentaInsumo.locacao),
+                    joinedload(FerramentaInsumo.ficha_tecnica),
+                )
+                .where(
+                    or_(
+                        func.gfer_norm(OrdemProducao.codigo_op).contains(norm_q, autoescape=True),
+                        func.gfer_norm(Estacao.nome).contains(norm_q, autoescape=True),
+                        func.gfer_norm(Locacao.armario).contains(norm_q, autoescape=True),
+                        func.gfer_norm(Locacao.gaveta).contains(norm_q, autoescape=True),
+                        func.gfer_norm(Locacao.posicao).contains(norm_q, autoescape=True),
+                        func.gfer_norm(locacao_combinada).contains(norm_q, autoescape=True),
+                        func.gfer_norm(FerramentaInsumo.codigo_kardex).contains(norm_q, autoescape=True),
+                        func.gfer_norm(FerramentaInsumo.numero).contains(norm_q, autoescape=True),
+                        func.gfer_norm(FerramentaInsumo.codigo_ve).contains(norm_q, autoescape=True),
+                        func.gfer_norm(FerramentaInsumo.medida_oring).contains(norm_q, autoescape=True),
+                        func.gfer_norm(FerramentaInsumo.descricao).contains(norm_q, autoescape=True),
+                    )
+                )
+                .order_by(FerramentaInsumo.id)
+                .offset(offset)
+                .limit(limit)
+            )
+            itens = list(db.scalars(stmt).unique().all())
+
+    if registrar_historico:
+        _registrar_historico_busca(
+            db=db,
+            usuario_id=usuario_id,
+            termo_busca=termo_registrado,
+            filtros=filtros_aplicados,
+            total_resultados=len(itens),
         )
-        .order_by(FerramentaInsumo.id)
-        .offset(offset)
-        .limit(limit)
-    )
-    return list(db.scalars(stmt).unique().all())
+
+    return itens
 
 
 def get_item_by_id(db: Session, item_id: int) -> FerramentaInsumo | None:
