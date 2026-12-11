@@ -42,7 +42,6 @@ img { max-width: 100%; display: block; }
 .topo { background: var(--primary); color: #fff; padding: 16px 0 14px; }
 .topo__titulo { margin: 0; font-size: 1.25rem; }
 .topo__titulo span { opacity: .8; }
-.topo__sub { margin: 2px 0 0; font-size: .8rem; opacity: .8; }
 
 /* Seletor de perfil (Incremento 2) */
 .perfil { display: flex; align-items: center; gap: 8px; margin-top: 10px; font-size: .85rem; }
@@ -250,6 +249,41 @@ body.perfil-ferramenteiro .so-ferramenteiro { display: revert; }
 .campo__input--livre { text-transform: none; }
 .campo[hidden] { display: none; }
 textarea.campo__input { resize: vertical; }
+
+/* ---------- Acesso rápido: favoritos e recentes (Incremento 5) ---------- */
+.rapido { display: grid; gap: 10px; margin: 8px 0 4px; }
+.rapido__bloco { display: grid; gap: 6px; }
+.rapido__titulo { margin: 0; font-size: .85rem; color: var(--muted); font-weight: 700; }
+.rapido__lista { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; }
+.rapido__vazio { font-size: .85rem; color: var(--muted); }
+.chip {
+  font: inherit;
+  font-size: .85rem;
+  max-width: 100%;
+  padding: 6px 12px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--primary);
+  cursor: pointer;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.chip:hover { border-color: var(--primary); background: var(--loc-bg); }
+
+.favorito {
+  justify-self: start;
+  font: inherit;
+  font-weight: 600;
+  padding: 6px 12px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--muted);
+  cursor: pointer;
+}
+.favorito--ativo { border-color: #d4a017; background: #fff7d6; color: #8a6400; }
 
 /* ---------- Histórico de divergências (Incremento 2) ---------- */
 .historico { border-top: 1px solid var(--border); padding-top: 12px; }

@@ -11,7 +11,6 @@
   <header class="topo">
     <div class="container">
       <h1 class="topo__titulo">Consultor de Ferramentas <span>GFER</span></h1>
-      <p class="topo__sub">Base 100% fictícia &middot; Incremento 3</p>
       <label class="perfil">
         <span class="perfil__rotulo">Perfil</span>
         <select id="seletor-perfil" class="perfil__select">
@@ -39,6 +38,18 @@
     <div class="barra-acoes so-ferramenteiro">
       <button type="button" id="botao-novo-item" class="botao">+ Cadastrar ferramenta/insumo</button>
     </div>
+
+    <!-- UC05: acesso rápido por usuário -->
+    <section id="acesso-rapido" class="rapido" aria-label="Acesso rápido">
+      <div class="rapido__bloco">
+        <h2 class="rapido__titulo">★ Favoritos</h2>
+        <ul id="lista-favoritos" class="rapido__lista"></ul>
+      </div>
+      <div class="rapido__bloco">
+        <h2 class="rapido__titulo">🕘 Buscas recentes</h2>
+        <ul id="lista-recentes" class="rapido__lista"></ul>
+      </div>
+    </section>
 
     <p id="status-busca" class="status" role="status" aria-live="polite"></p>
 

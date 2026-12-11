@@ -138,13 +138,16 @@ function renderizarLista(itens) {
 
 /* ---------- Busca na API ---------- */
 
-async function buscar(termo) {
+// registrar = true só em buscas confirmadas (Enter, botão ou busca recente):
+// manda o usuario_id para o backend registrar no histórico (<<include>> do UC01)
+async function buscar(termo, { registrar = false } = {}) {
   if (controladorAtual) controladorAtual.abort();
   controladorAtual = new AbortController();
 
   const termoLimpo = termo.trim();
+  const usuario = registrar ? `&usuario_id=${encodeURIComponent(usuarioAtualId())}` : "";
   const url = termoLimpo
-    ? `${API_BASE}/busca?q=${encodeURIComponent(termoLimpo)}`
+    ? `${API_BASE}/busca?q=${encodeURIComponent(termoLimpo)}${usuario}`
     : `${API_BASE}/itens`;
 
   mostrarStatus("Buscando...");
@@ -165,11 +168,153 @@ async function buscar(termo) {
       mostrarStatus(`${itens.length} ${plural} em ${ms} ms`);
     }
     renderizarLista(itens);
+    if (registrar && termoLimpo) carregarHistorico(); // mostra a busca que acabou de ser registrada
   } catch (erro) {
     if (erro.name === "AbortError") return; // busca substituída por outra mais nova
     lista.replaceChildren();
     mostrarStatus("Não foi possível conectar à API. Verifique se o backend está rodando.", true);
     console.error(erro);
+  }
+}
+
+/* ---------- Favoritos (UC05) ---------- */
+
+// Rotas do UC05 (backend do Raphaell). Se ele usar outros caminhos, troque só aqui.
+const ROTAS_UC05 = {
+  favoritos: (usuarioId) => `/api/favoritos?usuario_id=${encodeURIComponent(usuarioId)}`,
+  alternarFavorito: () => "/api/favoritos/alternar", // POST /api/favoritos só adiciona; /alternar marca e desmarca
+  historico: (usuarioId) => `/api/historico-buscas?usuario_id=${encodeURIComponent(usuarioId)}`,
+};
+
+const listaFavoritos = document.getElementById("lista-favoritos");
+let favoritosIds = new Set();
+
+function usuarioAtualId() {
+  return PERFIS[perfilAtual()].usuario_id;
+}
+
+// Aceita tanto a lista de itens quanto registros { item_id, item: {...} }
+function normalizarFavorito(registro) {
+  const item = registro.item || registro;
+  return { ...item, id: item.id ?? registro.item_id };
+}
+
+function montarChip(texto, titulo, aoClicar) {
+  const li = el("li");
+  const chip = el("button", "chip", texto);
+  chip.type = "button";
+  if (titulo) chip.title = titulo;
+  chip.addEventListener("click", aoClicar);
+  li.append(chip);
+  return li;
+}
+
+function renderizarFavoritos(favoritos) {
+  if (favoritos === null) {
+    listaFavoritos.replaceChildren(el("li", "rapido__vazio", "Favoritos indisponíveis no momento."));
+    return;
+  }
+  if (favoritos.length === 0) {
+    listaFavoritos.replaceChildren(el("li", "rapido__vazio", "Nenhum favorito ainda. Abra uma ficha e toque em ☆ Favoritar."));
+    return;
+  }
+  listaFavoritos.replaceChildren(...favoritos.map((f) => {
+    const rotulo = [f.codigo_kardex, f.locacao && formatarLocacao(f.locacao)].filter(Boolean).join(" · ");
+    return montarChip(rotulo || `Item ${f.id}`, f.descricao, () => abrirFicha(f.id));
+  }));
+}
+
+async function carregarFavoritos() {
+  try {
+    const resposta = await fetch(`${API_BASE}${ROTAS_UC05.favoritos(usuarioAtualId())}`);
+    if (!resposta.ok) throw new Error(`HTTP ${resposta.status}`);
+    const favoritos = (await resposta.json()).map(normalizarFavorito);
+    favoritosIds = new Set(favoritos.map((f) => f.id));
+    renderizarFavoritos(favoritos);
+  } catch (erro) {
+    console.error(erro);
+    renderizarFavoritos(null);
+  }
+}
+
+function atualizarBotaoFavorito(botao, favorito) {
+  botao.textContent = favorito ? "★ Favorito" : "☆ Favoritar";
+  botao.setAttribute("aria-pressed", String(favorito));
+  botao.classList.toggle("favorito--ativo", favorito);
+}
+
+function montarBotaoFavorito(item) {
+  const botao = el("button", "favorito");
+  botao.type = "button";
+  atualizarBotaoFavorito(botao, favoritosIds.has(item.id));
+
+  botao.addEventListener("click", async () => {
+    botao.disabled = true;
+    try {
+      const resposta = await fetch(`${API_BASE}${ROTAS_UC05.alternarFavorito()}`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ usuario_id: usuarioAtualId(), item_id: item.id }),
+      });
+      if (!resposta.ok) throw new Error(`HTTP ${resposta.status}`);
+      await carregarFavoritos(); // a lista do backend é a fonte da verdade
+      atualizarBotaoFavorito(botao, favoritosIds.has(item.id));
+    } catch (erro) {
+      console.error(erro);
+      botao.textContent = "Erro ao favoritar — tente de novo";
+    } finally {
+      botao.disabled = false;
+    }
+  });
+  return botao;
+}
+
+/* ---------- Histórico recente de buscas (UC05) ---------- */
+
+const listaRecentes = document.getElementById("lista-recentes");
+const LIMITE_RECENTES = 10; // UC05: últimas 10 consultas, da mais recente para a mais antiga
+
+// Remove termos repetidos (KDX-1020 e kdx1020 contam como o mesmo) e limita a 10
+function filtrarRecentes(registros) {
+  const vistos = new Set();
+  return [...registros]
+    .sort((a, b) => String(b.consultado_em || "").localeCompare(String(a.consultado_em || "")))
+    .filter((r) => {
+      const chave = (r.termo_busca || "").toLowerCase().replace(/[^a-z0-9]/g, "");
+      if (!chave || vistos.has(chave)) return false;
+      vistos.add(chave);
+      return true;
+    })
+    .slice(0, LIMITE_RECENTES);
+}
+
+function renderizarRecentes(registros) {
+  if (registros === null) {
+    listaRecentes.replaceChildren(el("li", "rapido__vazio", "Histórico indisponível no momento."));
+    return;
+  }
+  if (registros.length === 0) {
+    listaRecentes.replaceChildren(el("li", "rapido__vazio", "Nenhuma busca recente."));
+    return;
+  }
+  listaRecentes.replaceChildren(...registros.map((r) => {
+    const total = Number.isInteger(r.total_resultados) ? ` (${r.total_resultados})` : "";
+    const quando = formatarDataHora(r.consultado_em);
+    return montarChip(`${r.termo_busca}${total}`, quando ? `Buscado em ${quando}` : "", () => {
+      campo.value = r.termo_busca;
+      buscar(r.termo_busca, { registrar: true });
+    });
+  }));
+}
+
+async function carregarHistorico() {
+  try {
+    const resposta = await fetch(`${API_BASE}${ROTAS_UC05.historico(usuarioAtualId())}`);
+    if (!resposta.ok) throw new Error(`HTTP ${resposta.status}`);
+    renderizarRecentes(filtrarRecentes(await resposta.json()));
+  } catch (erro) {
+    console.error(erro);
+    renderizarRecentes(null);
   }
 }
 
@@ -203,7 +348,7 @@ function montarFicha(item) {
   img.src = resolverImagem(item.imagem_url || item.ficha_tecnica?.url_imagem_ilustrativa);
   img.alt = `Imagem ilustrativa: ${item.descricao}`;
   img.addEventListener("error", () => { img.src = IMAGEM_PADRAO; }, { once: true });
-  ficha.append(img, el("p", "ficha__desc", item.descricao));
+  ficha.append(img, el("p", "ficha__desc", item.descricao), montarBotaoFavorito(item));
 
   if (!estaDisponivel(item)) {
     ficha.append(el("div", `ficha__alerta ficha__alerta--${tipoStatus(item)}`, textoAlertaStatus(item)));
@@ -739,7 +884,7 @@ campo.addEventListener("input", () => {
 form.addEventListener("submit", (evento) => {
   evento.preventDefault();
   clearTimeout(timerDigitacao);
-  buscar(campo.value);
+  buscar(campo.value, { registrar: true }); // busca confirmada entra no histórico
 });
 
 // Clique em um item da lista abre a ficha técnica
@@ -748,5 +893,13 @@ lista.addEventListener("click", (evento) => {
   if (botao) abrirFicha(botao.dataset.id);
 });
 
-// Ao abrir a página, já mostra a lista completa
+// Favoritos e histórico são por usuário: recarrega ao trocar de perfil
+seletorPerfil.addEventListener("change", () => {
+  carregarFavoritos();
+  carregarHistorico();
+});
+
+// Ao abrir a página, já mostra a lista completa, os favoritos e as buscas recentes
 buscar("");
+carregarFavoritos();
+carregarHistorico();
