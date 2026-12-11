@@ -12,6 +12,7 @@ os modelos de ``models.py``:
   alinhados ao POST /api/itens (Disponível, Indisponível, Segregado).
 - Incremento 4: ``motivo_segregacao`` preenchido nos itens indisponíveis ou
   segregados (quebra, desgaste, calibração ou falta de estoque).
+- Incremento 5: favoritos e histórico recente de buscas fictícios por usuário.
 
 Uso (a partir da raiz do repositório)::
 
@@ -28,6 +29,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 try:
+    from . import models as _models
     from .database import Base, SessionLocal, engine, init_db
     from .models import (
         Estacao,
@@ -39,6 +41,7 @@ try:
         Usuario,
     )
 except ImportError:
+    import models as _models
     from database import Base, SessionLocal, engine, init_db
     from models import (
         Estacao,
@@ -113,11 +116,15 @@ def carregar_base(caminho: Path = DADOS_PADRAO) -> dict[str, list[dict]]:
         "divergencias": conteudo.get("divergencias", []),
         "ops": conteudo.get("ops", []),
         "estacoes": conteudo.get("estacoes", []),
+        "favoritos": conteudo.get("favoritos", []),
+        "historico_buscas": conteudo.get("historico_buscas", []),
     }
     validar_itens(base["itens"])
     validar_usuarios(base["usuarios"])
     validar_divergencias(base["divergencias"], base["itens"], base["usuarios"])
     validar_catalogo(base["ops"], base["estacoes"])
+    validar_favoritos(base["favoritos"], base["itens"], base["usuarios"])
+    validar_historico_buscas(base["historico_buscas"], base["usuarios"])
     return base
 
 
@@ -281,6 +288,61 @@ def validar_divergencias(divergencias: list[dict], itens: list[dict], usuarios: 
             )
 
 
+def validar_favoritos(favoritos: list[dict], itens: list[dict], usuarios: list[dict]) -> None:
+    """Confere se cada favorito aponta para usuário/item existentes e sem duplicidade."""
+    if not favoritos:
+        return
+
+    itens_ids = {i["id"] for i in itens}
+    usuarios_ids = {u["id"] for u in usuarios}
+    pares: set[tuple[int, int]] = set()
+    ids: set[int] = set()
+
+    for fav in favoritos:
+        if fav.get("id") in ids:
+            raise ValueError(f"ID de favorito duplicado: {fav.get('id')}")
+        ids.add(fav.get("id"))
+
+        uid, iid = fav.get("usuario_id"), fav.get("item_id")
+        if uid not in usuarios_ids:
+            raise ValueError(f"Favorito {fav.get('id')}: usuario_id {uid} não existe.")
+        if iid not in itens_ids:
+            raise ValueError(f"Favorito {fav.get('id')}: item_id {iid} não existe.")
+        if (uid, iid) in pares:
+            raise ValueError(f"Favorito duplicado para usuário {uid} e item {iid}.")
+        pares.add((uid, iid))
+        if fav.get("criado_em"):
+            parse_data_utc(fav["criado_em"])
+
+
+def validar_historico_buscas(historico: list[dict], usuarios: list[dict]) -> None:
+    """Confere termos, filtros JSON, contagem não negativa e usuários das buscas iniciais."""
+    if not historico:
+        return
+
+    usuarios_ids = {u["id"] for u in usuarios}
+    ids: set[int] = set()
+
+    for reg in historico:
+        if reg.get("id") in ids:
+            raise ValueError(f"ID de histórico duplicado: {reg.get('id')}")
+        ids.add(reg.get("id"))
+
+        uid = reg.get("usuario_id")
+        if uid is not None and uid not in usuarios_ids:
+            raise ValueError(f"Histórico {reg.get('id')}: usuario_id {uid} não existe.")
+        if not isinstance(reg.get("termo_busca"), str) or not reg["termo_busca"].strip():
+            raise ValueError(f"Histórico {reg.get('id')}: termo_busca obrigatório.")
+        filtros = reg.get("filtros")
+        if filtros is not None and not isinstance(filtros, dict):
+            raise ValueError(f"Histórico {reg.get('id')}: filtros deve ser um objeto JSON.")
+        total = reg.get("total_resultados", 0)
+        if isinstance(total, bool) or not isinstance(total, int) or total < 0:
+            raise ValueError(f"Histórico {reg.get('id')}: total_resultados inválido ({total}).")
+        if parse_data_utc(reg.get("consultado_em")) is None:
+            raise ValueError(f"Histórico {reg.get('id')}: consultado_em é obrigatório.")
+
+
 # --------------------------------------------------------------------------- #
 # Gravação no banco
 # --------------------------------------------------------------------------- #
@@ -303,8 +365,10 @@ def popular_banco(
     divergencias: list[dict] | None = None,
     ops_catalogo: list[dict] | None = None,
     estacoes_catalogo: list[dict] | None = None,
+    favoritos: list[dict] | None = None,
+    historico_buscas: list[dict] | None = None,
 ) -> int:
-    """Insere catálogo de OPs/estações, usuários, itens (com locação e ficha) e divergências; retorna o total de itens."""
+    """Insere catálogo de OPs/estações, usuários, itens, divergências, favoritos e histórico de buscas."""
     for dados in usuarios or []:
         db.add(
             Usuario(
@@ -405,6 +469,34 @@ def popular_banco(
             )
         )
 
+    # Incremento 5: só insere favoritos/histórico quando os modelos já existem em models.py.
+    favorito_cls = getattr(_models, "Favorito", None)
+    if favorito_cls is not None:
+        for dados in sorted(favoritos or [], key=lambda f: (parse_data_utc(f["criado_em"]), f["id"])):
+            db.add(
+                favorito_cls(
+                    id=dados["id"],
+                    usuario_id=dados["usuario_id"],
+                    item_id=dados["item_id"],
+                    criado_em=parse_data_utc(dados.get("criado_em")),
+                )
+            )
+
+    historico_cls = getattr(_models, "HistoricoBusca", None)
+    if historico_cls is not None:
+        for dados in sorted(historico_buscas or [], key=lambda h: (parse_data_utc(h["consultado_em"]), h["id"])):
+            filtros_json = json.dumps(dados.get("filtros") or {}, ensure_ascii=False, sort_keys=True)
+            db.add(
+                historico_cls(
+                    id=dados["id"],
+                    usuario_id=dados.get("usuario_id"),
+                    termo_busca=dados["termo_busca"],
+                    filtros=filtros_json,
+                    total_resultados=dados.get("total_resultados", 0),
+                    consultado_em=parse_data_utc(dados["consultado_em"]),
+                )
+            )
+
     db.commit()
     return len(itens)
 
@@ -442,11 +534,14 @@ def main(argv: list[str] | None = None) -> int:
             base["divergencias"],
             ops_catalogo=base["ops"],
             estacoes_catalogo=base["estacoes"],
+            favoritos=base["favoritos"],
+            historico_buscas=base["historico_buscas"],
         )
 
     print(
         f"{total} itens, {len(base['usuarios'])} usuários, {len(base['divergencias'])} divergências, "
-        f"{len(base['ops'])} OPs e {len(base['estacoes'])} estações fictícias inseridos em {engine.url.database}"
+        f"{len(base['ops'])} OPs, {len(base['estacoes'])} estações, {len(base['favoritos'])} favoritos e "
+        f"{len(base['historico_buscas'])} buscas fictícias inseridos em {engine.url.database}"
     )
     return 0
 

@@ -44,6 +44,8 @@ def _client_com_banco(db_path: Path, base: dict[str, list[dict]]):
             base["divergencias"],
             ops_catalogo=base["ops"],
             estacoes_catalogo=base["estacoes"],
+            favoritos=base["favoritos"],
+            historico_buscas=base["historico_buscas"],
         )
 
     def _get_db_teste():
