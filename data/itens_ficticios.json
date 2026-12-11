@@ -1,5 +1,5 @@
 {
-  "aviso": "DADOS 100% FICTICIOS para os Incrementos 1 a 4 do Consultor de Ferramentas GFER. Nenhum codigo, OP, estacao, locacao, descricao, especificacao, usuario ou divergencia corresponde a dado real da empresa.",
+  "aviso": "DADOS 100% FICTICIOS para os Incrementos 1 a 5 do Consultor de Ferramentas GFER. Nenhum codigo, OP, estacao, locacao, descricao, especificacao, usuario, divergencia, favorito ou busca corresponde a dado real da empresa.",
   "ops": [
     {"codigo_op": "OP-2026-01", "descricao": "Lote fictício de eixos torneados"},
     {"codigo_op": "OP-2026-02", "descricao": "Lote fictício de flanges furadas e roscadas"},
@@ -32,6 +32,21 @@
     {"id": 3, "ferramenta_id": 13, "usuario_id": 1, "valor_anterior": "A4-G02-P02", "valor_novo": "A4-G01-P09", "data_resolucao": "2026-11-21T16:40:00Z"},
     {"id": 4, "ferramenta_id": 13, "usuario_id": 3, "valor_anterior": "A4-G01-P09", "valor_novo": "A4-G01-P02", "data_resolucao": "2026-11-25T08:10:00Z"},
     {"id": 5, "ferramenta_id": 17, "usuario_id": 1, "valor_anterior": "A4-G05-P03", "valor_novo": "A4-G06-P03", "data_resolucao": "2026-11-26T11:30:00Z"}
+  ],
+  "favoritos": [
+    {"id": 1, "usuario_id": 1, "item_id": 1, "criado_em": "2026-12-08T10:15:00Z"},
+    {"id": 2, "usuario_id": 1, "item_id": 5, "criado_em": "2026-12-09T14:20:00Z"},
+    {"id": 3, "usuario_id": 2, "item_id": 3, "criado_em": "2026-12-08T11:00:00Z"},
+    {"id": 4, "usuario_id": 2, "item_id": 16, "criado_em": "2026-12-09T16:05:00Z"},
+    {"id": 5, "usuario_id": 3, "item_id": 8, "criado_em": "2026-12-09T09:30:00Z"}
+  ],
+  "historico_buscas": [
+    {"id": 1, "usuario_id": 1, "termo_busca": "Usinagem 01", "filtros": {"limit": 100, "offset": 0}, "total_resultados": 3, "consultado_em": "2026-12-08T09:45:00Z"},
+    {"id": 2, "usuario_id": 1, "termo_busca": "OP-2026-04", "filtros": {"limit": 100, "offset": 0}, "total_resultados": 2, "consultado_em": "2026-12-09T14:10:00Z"},
+    {"id": 3, "usuario_id": 1, "termo_busca": "KDX-1020", "filtros": {"status_disponibilidade": "Disponível"}, "total_resultados": 1, "consultado_em": "2026-12-09T15:30:00Z"},
+    {"id": 4, "usuario_id": 2, "termo_busca": "Inspeção 01", "filtros": {"limit": 100, "offset": 0}, "total_resultados": 2, "consultado_em": "2026-12-08T13:00:00Z"},
+    {"id": 5, "usuario_id": 2, "termo_busca": "35.5x2.65mm", "filtros": {"limit": 100, "offset": 0}, "total_resultados": 1, "consultado_em": "2026-12-09T16:10:00Z"},
+    {"id": 6, "usuario_id": 3, "termo_busca": "A1-G03-P05", "filtros": {"limit": 100, "offset": 0}, "total_resultados": 1, "consultado_em": "2026-12-08T08:30:00Z"}
   ],
   "itens": [
     {
