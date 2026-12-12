@@ -1,8 +1,13 @@
 /* Consultor de Ferramentas GFER — tela de busca (UC01) */
 
-// Endereço da API (backend FastAPI). Se a página for servida pelo próprio
-// backend (porta 8000), usa o mesmo endereço; senão, aponta para localhost:8000.
-const API_BASE = location.port === "8000" ? "" : "http://localhost:8000";
+// Endereço da API (backend FastAPI).
+// - Execução local (frontend em python -m http.server 5500 ou aberto via file://):
+//   chama o backend direto em localhost:8000.
+// - Docker (Nginx faz proxy reverso da API) ou qualquer outra origem: usa a mesma
+//   origem da página, funcionando com qualquer porta externa.
+const API_BASE = location.protocol === "file:" || location.port === "5500"
+  ? "http://localhost:8000"
+  : "";
 
 const form = document.getElementById("form-busca");
 const campo = document.getElementById("campo-busca");
