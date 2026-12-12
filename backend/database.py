@@ -1,3 +1,4 @@
+import os
 import sys
 from pathlib import Path
 from typing import Generator
@@ -7,7 +8,9 @@ from sqlalchemy.engine import Engine
 from sqlalchemy.orm import Session, declarative_base, sessionmaker
 
 BASE_DIR = Path(__file__).resolve().parent
-DB_PATH = BASE_DIR / "gfer.db"
+_ENV_DB_PATH = os.getenv("GFER_DB_PATH")
+DB_PATH = Path(_ENV_DB_PATH).resolve() if _ENV_DB_PATH else BASE_DIR / "gfer.db"
+DB_PATH.parent.mkdir(parents=True, exist_ok=True)
 SQLALCHEMY_DATABASE_URL = f"sqlite:///{DB_PATH}"
 
 engine = create_engine(
