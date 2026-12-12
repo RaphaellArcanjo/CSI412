@@ -1,173 +1,168 @@
-# Consultor de Ferramentas GFER — Incremento 1 (UC01)
+# Consultor de Ferramentas GFER
 
-Aplicação web para consulta unificada de ferramentas e insumos de ferramentaria (GFER) e visualização de ficha técnica, desenvolvida na disciplina **CSI412**.
+**SISTEMA:** Consultor de Ferramentas GFER (Gestão de Ferramentaria)  
+**CLIENTE:** Equipe de Ferramentaria / Operação Industrial — GFER (cenário acadêmico com base 100% fictícia)  
+**EQUIPE:** Raphaell Arcanjo, Isaac Inácio Alves, Itallo  
+**DISCIPLINA:** CSI485 — Engenharia de Software I — 2026/2  
 
-> **Aviso sobre os dados:** Toda a base utilizada neste repositório (`data/itens_ficticios.json`, com 18 itens) é **100% fictícia**. Nenhum código Kardex, Ordem de Produção (OP), estação, locação física, descrição técnica ou imagem corresponde a dados reais.
-
----
-
-## Escopo Atual Implementado (Incremento 1 — UC01)
-
-O código atual implementa exclusivamente o **Caso de Uso UC01** e a consulta de **Ficha Técnica**:
-
-- **Busca unificada e normalizada em 8 critérios:** pesquisa em campo único por:
-  1. **OP** (`codigo_op`, ex.: `OP-2026-01` ou `op202601`)
-  2. **Estação** (`nome`, ex.: `Retífica 01` ou `retifica 01`)
-  3. **Locação física** (`armario`, `gaveta`, `posicao` individuais ou combinadas, ex.: `A1-G03-P05`, `A1 G03 P05` ou `a1g03p05`)
-  4. **Código Kardex** (`codigo_kardex`, ex.: `KDX-1020` ou `kdx1020`)
-  5. **Número** (`numero`, ex.: `4010`)
-  6. **Código VE** (`codigo_ve`, ex.: `VE-330` ou `ve330`)
-  7. **Medida de O-ring** (`medida_oring`, ex.: `35.5x2.65mm` ou `355x265`)
-  8. **Descrição** (`descricao`, ex.: `Fresa de topo`)
-- **Normalização textual (`gfer_norm`):** ignora diferenças entre maiúsculas/minúsculas, acentuação, espaços, pontos, traços e pontuações na busca.
-- **Listagem inicial e status de disponibilidade:** com o campo de busca vazio, lista todos os itens cadastrados ordenados por código Kardex, destacando visualmente itens disponíveis (`Disponível`) e itens segregados/indisponíveis (`Indisponível`, `Em reposição`).
-- **Visualização de Ficha Técnica (modal):** ao selecionar um item, exibe imagem ilustrativa (com fallback para `frontend/img/placeholder.svg`), descrição, alerta de indisponibilidade (quando aplicável), locação completa (`Armário–Gaveta–Posição`), quantidade padrão (`1 unidade` ou kits de `5`, `10` ou `20`), códigos de identificação e observações técnicas.
-- **Interface responsiva:** layout adaptado para telas desktop e dispositivos móveis (a partir de `360px`, sem rolagem horizontal).
+> **Aviso sobre os dados:** Toda a base utilizada neste repositório (`data/itens_ficticios.json`, com 18 itens, 3 usuários, divergências, favoritos e histórico de buscas) é **100% fictícia**. Nenhum código Kardex, Ordem de Produção (OP), estação, locação física, descrição técnica, usuário ou imagem corresponde a dados reais.
 
 ---
 
-## Tecnologias Utilizadas
+## -- ACESSO E INSTALAÇÃO --
 
-- **Backend:** Python 3, FastAPI, Uvicorn, SQLAlchemy 2.0 e SQLite (`backend/gfer.db`).
-- **Frontend:** HTML5, CSS3 e JavaScript puro (ES6+, sem frameworks externos).
-- **Testes:** Pytest e HTTPX (`fastapi.testclient.TestClient`).
+- **Repositório:** https://github.com/RaphaellArcanjo/CSI412
+- **Acesso ao MVP:** Execução local via **Docker Compose** (recomendado) ou via **Python (`.venv`)** conforme o passo a passo abaixo.
+  - **Frontend (Docker):** `http://localhost:8080`
+  - **Frontend (Python local):** `http://localhost:5500`
+  - **API Backend:** `http://localhost:8000` (Swagger UI em `http://localhost:8000/docs` e Healthcheck em `http://localhost:8000/health`)
 
----
+### Requisitos de software e hardware
 
-## Estrutura do Repositório
+- **Hardware mínimo:** Computador com 2 GB de RAM disponíveis, ~500 MB de espaço em disco e navegador web moderno (Chrome, Firefox, Edge ou Safari; suporta visualização desktop e mobile a partir de `360px`).
+- **Software (opção Docker — recomendada):**
+  - Git
+  - Docker Engine + Docker Compose v2
+- **Software (opção local sem Docker):**
+  - Git
+  - Python `3.10+` (com módulo `venv` e `pip`)
 
-```text
-CSI412/
-├── backend/
-│   ├── database.py           # Engine SQLite (backend/gfer.db), sessão e init_db()
-│   ├── main.py               # Aplicação FastAPI, CORS e rotas HTTP
-│   ├── models.py             # Modelos ORM (Locacao, OrdemProducao, Estacao, FerramentaInsumo, FichaTecnica)
-│   ├── requirements.txt      # Dependências do backend (fastapi, uvicorn, sqlalchemy)
-│   ├── search.py             # Normalização textual, query unificada nos 8 campos e schemas Pydantic
-│   └── seed.py               # Validação e carga de dados fictícios no banco SQLite
-├── data/
-│   └── itens_ficticios.json  # Base 100% fictícia (18 itens) usada pelo seed
-├── frontend/
-│   ├── css/
-│   │   └── styles.css        # Estilos e responsividade
-│   ├── img/
-│   │   └── placeholder.svg   # Imagem ilustrativa padrão dos itens
-│   ├── js/
-│   │   └── app.js            # Consumo da API (/itens, /busca, /itens/{id}/ficha) e controle de UI
-│   └── index.html            # Página principal de busca e modal da ficha técnica
-├── tests/
-│   ├── conftest.py           # Fixtures Pytest com banco SQLite temporário isolado
-│   ├── requirements.txt      # Dependências de testes (-r ../backend/requirements.txt, pytest, httpx)
-│   ├── roteiro_testes_manuais.md # Checklist complementar de validação manual
-│   └── test_busca.py         # Testes automatizados do seed, busca nos 8 campos, RNF01 (<5s) e ficha técnica
-└── README.md
-```
+### Passo a passo — Opção 1: Docker Compose (recomendado)
 
----
+1. **Clonar o repositório e acessar a pasta:**
+   ```bash
+   git clone https://github.com/RaphaellArcanjo/CSI412.git
+   cd CSI412
+   ```
+2. **Subir os containers com as portas padrão (`BACKEND_PORT=8000` e `FRONTEND_PORT=8080`):**
+   ```bash
+   docker compose up --build -d
+   ```
+   - O banco SQLite é persistido no volume nomeado `gfer_sqlite_data` e populado automaticamente na primeira subida com `python backend/seed.py --manter`.
+   - O serviço `frontend` (Nginx) faz proxy reverso interno das rotas da API (`/api`, `/itens`, `/busca`, `/favoritos`, `/historico-buscas`, `/health`, `/docs`) para `http://backend:8000`, garantindo comunicação entre interface e API independentemente das portas externas escolhidas no host.
+3. **Sobrescrever portas (opcional, caso `8000` ou `8080` já estejam em uso na máquina):**
+   - **Via linha de comando:**
+     ```bash
+     BACKEND_PORT=8090 FRONTEND_PORT=3001 docker compose up --build -d
+     ```
+   - **Ou via arquivo `.env` (ignorado pelo Git):**
+     ```bash
+     cp .env.example .env
+     # Edite BACKEND_PORT e FRONTEND_PORT no arquivo .env e execute:
+     docker compose up --build -d
+     ```
+4. **Acessar a aplicação no navegador:**
+   - Interface web: `http://localhost:8080` (ou `http://localhost:<FRONTEND_PORT>`)
+   - Documentação interativa da API: `http://localhost:8000/docs` (ou `http://localhost:<BACKEND_PORT>/docs`)
+5. **Encerrar o ambiente quando terminar:**
+   ```bash
+   docker compose down
+   ```
 
-## Como Executar o Projeto (a partir de um clone limpo)
+### Passo a passo — Opção 2: Execução local com Python (`.venv`)
 
-### Pré-requisitos
+1. **Clonar o repositório e acessar a pasta:**
+   ```bash
+   git clone https://github.com/RaphaellArcanjo/CSI412.git
+   cd CSI412
+   ```
+2. **Criar e ativar o ambiente virtual:**
+   ```bash
+   python3 -m venv .venv
+   source .venv/bin/activate
+   ```
+3. **Instalar as dependências do backend e de testes:**
+   ```bash
+   pip install -r backend/requirements.txt -r tests/requirements.txt
+   ```
+4. **Popular o banco SQLite local (`backend/gfer.db`):**
+   ```bash
+   python backend/seed.py
+   ```
+   *(Opcional: `python backend/seed.py --manter` insere apenas se o banco estiver vazio.)*
+5. **Iniciar a API FastAPI (terminal 1):**
+   ```bash
+   uvicorn backend.main:app --reload
+   ```
+6. **Servir o frontend estático (terminal 2):**
+   ```bash
+   cd frontend
+   python3 -m http.server 5500
+   ```
+7. **Acessar no navegador:** `http://localhost:5500` *(não abra `frontend/index.html` diretamente via `file://` para evitar bloqueios de CORS).*
 
-- **Python 3.10+** (com módulo `venv` instalado)
-- **Git**
+### Executar a suíte de testes automatizados (`pytest`)
 
-### 1. Clonar o repositório e acessar o diretório
-
-```bash
-git clone https://github.com/RaphaellArcanjo/CSI412.git
-cd CSI412
-```
-
-### 2. Criar e ativar o ambiente virtual Python
-
-```bash
-python3 -m venv .venv
-source .venv/bin/activate
-```
-
-### 3. Instalar as dependências
-
-Instale os pacotes listados nos dois arquivos `requirements.txt` presentes no projeto (`backend/requirements.txt` e `tests/requirements.txt`):
-
-```bash
-pip install -r backend/requirements.txt -r tests/requirements.txt
-```
-
-### 4. Popular o banco de dados SQLite (`seed`)
-
-A partir da **raiz do projeto**, execute o script de carga inicial:
-
-```bash
-python backend/seed.py
-```
-
-> **Por que este passo é obrigatório?** O arquivo `backend/gfer.db` é ignorado pelo Git (`.gitignore`). Embora a inicialização da API crie as tabelas vazias automaticamente (`init_db()`), é necessário executar `python backend/seed.py` para validar e inserir os itens fictícios de `data/itens_ficticios.json` no banco SQLite.  
-> *(Opcional: `python backend/seed.py --manter` preserva os dados existentes caso o banco já esteja populado.)*
-
-### 5. Subir o servidor Backend (API FastAPI)
-
-Com o ambiente virtual ativo e a partir da **raiz do projeto**, inicie o servidor na porta padrão `8000`:
-
-```bash
-uvicorn backend.main:app --reload
-```
-
-- API disponível em: `http://localhost:8000`
-- Documentação interativa (Swagger UI): `http://localhost:8000/docs`
-
-### 6. Servir o Frontend
-
-Em um **segundo terminal**, entre na pasta `frontend/` e suba um servidor HTTP estático (por exemplo, na porta `5500`):
-
-```bash
-cd frontend
-python3 -m http.server 5500
-```
-
-Acesse no navegador: **`http://localhost:5500`**
-
-> **Por que não abrir o `frontend/index.html` diretamente via `file://`?**  
-> Abrir o arquivo direto pelo sistema de arquivos (`file:///.../frontend/index.html`) faz o navegador tratar o documento com origem opaca (`Origin: null`), o que pode causar bloqueios de política de mesma origem/CORS nas requisições `fetch()` à API e inconsistências na resolução de caminhos relativos. Servir a pasta `frontend/` via HTTP (`http://localhost:5500`) garante envio adequado de cabeçalhos HTTP e funcionamento consistente da comunicação com o backend.
-
-### Nota sobre Configuração de Portas (`API_BASE`)
-
-No arquivo `frontend/js/app.js`, o endereço base da API é definido pela constante:
-
-```javascript
-const API_BASE = location.port === "8000" ? "" : "http://localhost:8000";
-```
-
-Por padrão, o frontend envia todas as requisições para `http://localhost:8000`. **Caso a porta `8000` já esteja ocupada na sua máquina** e você inicie o Uvicorn em outra porta (por exemplo, `uvicorn backend.main:app --reload --port 8001`), é obrigatório ajustar a porta correspondente na constante `API_BASE` em `frontend/js/app.js` (ex.: `"http://localhost:8001"`) para que o frontend consiga se comunicar com a API.
-
----
-
-## Executando os Testes Automatizados
-
-Com o ambiente virtual (`.venv`) ativo e a partir da **raiz do projeto**, execute:
-
-```bash
-pytest
-```
-
-Para saída detalhada de cada caso de teste:
+Com o `.venv` ativo na raiz do repositório:
 
 ```bash
 pytest -v
 ```
 
-- Os testes em `tests/test_busca.py` validam as regras do seed (15 a 20 itens, quantidades válidas `{1, 5, 10, 20}`, locação completa e padrão de códigos fictícios), a busca exata e normalizada nos 8 campos, casos de borda (termos inexistentes, apenas pontuação, itens sem OP), tempo de resposta (`p95 < 5s`) e os endpoints de ficha técnica (`200` e `404`).
-- A fixture `client` (`tests/conftest.py`) utiliza um banco SQLite temporário isolado, portanto a execução do `pytest` **não altera** nem depende do arquivo `backend/gfer.db` local.
-- Há também um roteiro complementar de verificação de interface e responsividade em `tests/roteiro_testes_manuais.md`.
+A suíte executa **206 testes automatizados** cobrindo UC01 a UC05 em bancos SQLite temporários isolados (sem alterar o `backend/gfer.db` local).
 
 ---
 
-## Endpoints da API (`backend/main.py`)
+## -- COMO TESTAR --
 
-| Método | Rota | Descrição |
-| :--- | :--- | :--- |
-| `GET` | `/health` | Verificação de saúde da API (`{"status": "ok"}`). |
-| `GET` | `/itens` | Lista os itens cadastrados ou filtra pelo parâmetro opcional `q` (`limit` padrão `100`, máx. `500`; `offset` padrão `0`). |
-| `GET` | `/busca` | Alias funcional de `/itens` utilizado pelo frontend para pesquisas com `?q=<termo>`. |
-| `GET` | `/itens/{item_id}` | Retorna os detalhes completos e a ficha técnica de um item pelo ID (`404` se não existir). |
-| `GET` | `/itens/{item_id}/ficha` | Alias funcional de `/itens/{item_id}` utilizado pelo modal de ficha técnica no frontend. |
+### Casos de uso implementados
+
+- **UC01 — Consulta Unificada de Ferramentas/Insumos e Ficha Técnica:** busca normalizada em campo único por 8 critérios (OP, estação, locação física, código Kardex, número, código VE, medida de O-ring e descrição), com visualização de ficha técnica em modal e `<<include>>` de registro automático no histórico de buscas.
+- **UC02 — Atualização de Locação Física e Registro de Divergências:** alteração das coordenadas (`Armário–Gaveta–Posição`) exclusiva para o perfil `Ferramenteiro`, com registro opcional de divergência e consulta ao histórico de movimentações do item.
+- **UC03 — Cadastro de Ferramentas e Insumos:** criação de novos itens no catálogo (com ficha técnica, locação, OP e estação), exclusiva para o perfil `Ferramenteiro`, com validação de duplicidade de código Kardex e disponibilização imediata na busca.
+- **UC04 — Gestão de Disponibilidade e Segregação:** alteração de status (`Disponível`, `Indisponível`, `Segregado`) exclusiva para o perfil `Ferramenteiro`, exigindo `motivo_segregacao` para itens indisponíveis/segregados e limpando o motivo ao retornar para `Disponível`.
+- **UC05 — Favoritos, Histórico Recente e Rastreabilidade de Buscas:** marcação/alternância de itens favoritos por usuário, painel de acesso rápido (favoritos e buscas recentes) e rastreabilidade de consultas efetuadas.
+
+### Roteiro sugerido para o avaliador
+
+1. **UC01 (Busca Unificada e Ficha Técnica):**
+   - Na tela inicial (`http://localhost:8080` ou `http://localhost:5500`), observe a listagem completa dos 18 itens fictícios.
+   - Pesquise por termos sem acento, traço ou pontuação (ex.: `op202604`, `retifica 01`, `a1g03p05`, `kdx1020`, `355x265`, `fresa de topo`) e confirme o filtro instantâneo.
+   - Clique em um card (ex.: `KDX-1020`) para abrir o modal de **Ficha Técnica** com locação formatada, quantidade padrão, especificações e observações.
+   - Pesquise um termo inexistente (`zzz999`) e confirme a mensagem de nenhum item encontrado.
+2. **UC02 (Atualização de Locação e Divergências):**
+   - No seletor de perfil do topo, selecione **Usuário de Consulta** e confirme que as ações de edição ficam ocultas/bloqueadas (e que chamadas diretas à API retornam HTTP `403`).
+   - Alterne o perfil para **Ferramenteiro**, abra a ficha do item `KDX-1020`, altere a locação (ex.: `A2` / `G04` / `P08`) marcando a opção de registrar divergência e salve.
+   - Confirme a atualização imediata na lista, na ficha técnica e no histórico de divergências do item.
+3. **UC03 (Cadastro de Novo Item):**
+   - Com o perfil **Ferramenteiro**, abra o formulário de **Novo Item**, preencha um código Kardex inédito (ex.: `KDX-9001`), descrição, tipo (`Ferramenta` ou `Insumo`), quantidade padrão (`1`, `5`, `10` ou `20`), locação completa (`Armário`, `Gaveta`, `Posição`), OP e estação, e salve.
+   - Pesquise por `kdx9001` na barra de busca e confirme que o novo item aparece imediatamente.
+4. **UC04 (Disponibilidade e Segregação):**
+   - Ainda como **Ferramenteiro**, abra a ficha de um item `Disponível` (ex.: `KDX-1020`), altere o status para `Segregado` informando o motivo (ex.: `"Desgaste excessivo na aresta"`) e salve.
+   - Verifique o destaque visual do status e do motivo tanto na listagem quanto na ficha técnica; em seguida, retorne o item para `Disponível` e confirme que o motivo de segregação é limpo.
+5. **UC05 (Favoritos e Histórico Recente):**
+   - Clique no ícone de estrela em um ou mais itens para favoritá-los e confira o aparecimento imediato no painel de **Favoritos** (acesso rápido).
+   - Realize 2 ou 3 buscas diferentes e observe o registro automático no painel de **Histórico Recente**; clique em uma busca recente para reexecutar a consulta.
+   - Alterne o perfil entre **Ferramenteiro** (`usuario_id=1`) e **Usuário de Consulta** (`usuario_id=2`) para verificar que favoritos e histórico são isolados por usuário.
+
+### Dados fictícios disponíveis
+
+Os dados abaixo são carregados automaticamente por `backend/seed.py` a partir de `data/itens_ficticios.json`:
+
+- **Usuários de teste:**
+  - `id: 1` — **Ferramenteiro Teste** (`FER-0001`, perfil `Ferramenteiro`) — permissão completa (consulta + edição/cadastro/disponibilidade/favoritos/histórico).
+  - `id: 2` — **Usuário de Consulta Teste** (`CON-0001`, perfil `Usuário de Consulta`) — permissão de consulta, favoritos e histórico (edições retornam `403`).
+  - `id: 3` — **Ferramenteiro Apoio** (`FER-0002`, perfil `Ferramenteiro`) — disponível para testes via API.
+- **Registros de exemplo (18 itens fictícios):**
+  - `KDX-1020` (`id: 1`) — Inserto de torneamento CNMG 120408 | `OP-2026-01` | `Usinagem 02` | `A1-G03-P05` | `Disponível` | possui divergência inicial e é favorito inicial do usuário `1`.
+  - `KDX-3301` (`id: 8`) — Jogo de O-rings `35.5x2.65mm` | `OP-2026-04` | `A3-G05-P11`.
+  - `KDX-5120` (`id: 12`) — Código VE `VE-330` | `Retífica 01`.
+  - Itens nos 3 estados de disponibilidade (`Disponível`, `Indisponível` e `Segregado`, com `motivo_segregacao` preenchido nos itens indisponíveis/segregados), além de favoritos e buscas recentes pré-populados para os usuários `1`, `2` e `3`.
+
+---
+
+## -- LIMITAÇÕES CONHECIDAS --
+
+- **Autenticação simplificada (MVP):** não há login com senha ou tokens JWT; a seleção de usuário/perfil (`Ferramenteiro` vs. `Usuário de Consulta`) é simulada no seletor da interface e validada no backend pelo `usuario_id` informado nas requisições.
+- **Banco de dados local (SQLite):** projetado para uso local/acadêmico e demonstração do MVP; não é voltado para alta concorrência distribuída em produção.
+- **Imagens ilustrativas locais:** todos os itens da base fictícia utilizam imagem placeholder (`/img/placeholder.svg`), sem upload de arquivos reais nem integração com ERP/Kardex externo.
+- **Configuração de porta no desenvolvimento local (fora do Docker):** no modo local sem Docker, o endereço da API em `frontend/js/app.js` (`API_BASE`) aponta por padrão para `http://localhost:8000`; caso o backend seja executado em outra porta fora do Docker, é necessário ajustar essa constante. No ambiente Docker, o proxy reverso interno do Nginx elimina essa dependência.
+- **Fora do escopo do MVP:** controle de estoque quantitativo (entrada/saída de peças), empréstimo/devolução de ferramentas com assinatura, exclusão física de itens do catálogo e relatórios gerenciais exportáveis (PDF/CSV).
+
+---
+
+## -- CONTATO --
+
+- **Raphaell Arcanjo:** raphael.larcanjo@aluno.ufop.edu.br
+- **Isaac Inácio Alves:** isaac.alves@aluno.ufop.edu.br
+- **Itallo:** itallo.arruda@aluno.ufop.edu.br
