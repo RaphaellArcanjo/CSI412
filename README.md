@@ -125,14 +125,14 @@ A suíte executa **206 testes automatizados** cobrindo UC01 a UC05 em bancos SQL
    - Alterne o perfil para **Ferramenteiro**, abra a ficha do item `KDX-1020`, altere a locação (ex.: `A2` / `G04` / `P08`) marcando a opção de registrar divergência e salve.
    - Confirme a atualização imediata na lista, na ficha técnica e no histórico de divergências do item.
 3. **UC03 (Cadastro de Novo Item):**
-   - Com o perfil **Ferramenteiro**, abra o formulário de **Novo Item**, preencha um código Kardex inédito (ex.: `KDX-9001`), descrição, tipo (`Ferramenta` ou `Insumo`), quantidade padrão (`1`, `5`, `10` ou `20`), locação completa (`Armário`, `Gaveta`, `Posição`), OP e estação, e salve.
+   - Com o perfil **Ferramenteiro**, clique em **+ Cadastrar ferramenta/insumo**, preencha um código Kardex inédito (ex.: `KDX-9001`), descrição, tipo (`Ferramenta` ou `Insumo`), quantidade padrão (`1`, `5`, `10` ou `20`), locação completa (`Armário`, `Gaveta`, `Posição`), OP e estação, e salve.
    - Pesquise por `kdx9001` na barra de busca e confirme que o novo item aparece imediatamente.
 4. **UC04 (Disponibilidade e Segregação):**
    - Ainda como **Ferramenteiro**, abra a ficha de um item `Disponível` (ex.: `KDX-1020`), altere o status para `Segregado` informando o motivo (ex.: `"Desgaste excessivo na aresta"`) e salve.
    - Verifique o destaque visual do status e do motivo tanto na listagem quanto na ficha técnica; em seguida, retorne o item para `Disponível` e confirme que o motivo de segregação é limpo.
 5. **UC05 (Favoritos e Histórico Recente):**
-   - Clique no ícone de estrela em um ou mais itens para favoritá-los e confira o aparecimento imediato no painel de **Favoritos** (acesso rápido).
-   - Realize 2 ou 3 buscas diferentes e observe o registro automático no painel de **Histórico Recente**; clique em uma busca recente para reexecutar a consulta.
+   - Abra a ficha técnica de um ou mais itens e clique em **Favoritar** (ícone de estrela); confira o aparecimento imediato no painel de **Favoritos** (acesso rápido). Clique em um favorito para reabrir a ficha.
+   - Realize 2 ou 3 buscas diferentes confirmando com **Enter** ou com o botão **Buscar** (apenas digitar filtra a lista, mas não registra a busca) e observe o registro automático no painel de **Buscas recentes**; clique em uma busca recente para reexecutar a consulta.
    - Alterne o perfil entre **Ferramenteiro** (`usuario_id=1`) e **Usuário de Consulta** (`usuario_id=2`) para verificar que favoritos e histórico são isolados por usuário.
 
 ### Dados fictícios disponíveis
