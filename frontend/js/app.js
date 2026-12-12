@@ -215,7 +215,7 @@ function renderizarFavoritos(favoritos) {
     return;
   }
   if (favoritos.length === 0) {
-    listaFavoritos.replaceChildren(el("li", "rapido__vazio", "Nenhum favorito ainda. Abra uma ficha e toque em ☆ Favoritar."));
+    listaFavoritos.replaceChildren(el("li", "rapido__vazio", "Nenhum favorito ainda. Abra uma ficha e toque em Favoritar."));
     return;
   }
   listaFavoritos.replaceChildren(...favoritos.map((f) => {
@@ -238,7 +238,9 @@ async function carregarFavoritos() {
 }
 
 function atualizarBotaoFavorito(botao, favorito) {
-  botao.textContent = favorito ? "★ Favorito" : "☆ Favoritar";
+  // Ícone de estrela em SVG (preenchida quando é favorito, via CSS)
+  botao.innerHTML = '<svg class="icone" viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3 2.8 5.7 6.2.9-4.5 4.4 1 6.2L12 17.3 6.5 20.2l1-6.2L3 9.6l6.2-.9z"/></svg>';
+  botao.append(favorito ? " Favorito" : " Favoritar");
   botao.setAttribute("aria-pressed", String(favorito));
   botao.classList.toggle("favorito--ativo", favorito);
 }

@@ -5,12 +5,20 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Consultor de Ferramentas GFER</title>
   <meta name="description" content="Busca de ferramentas e insumos do setor GFER (dados fictícios).">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;700&display=swap">
   <link rel="stylesheet" href="css/styles.css">
 </head>
 <body>
   <header class="topo">
     <div class="container">
-      <h1 class="topo__titulo">Consultor de Ferramentas <span>GFER</span></h1>
+      <div class="topo__marca">
+        <span class="topo__logo" aria-hidden="true">
+          <svg class="icone" viewBox="0 0 24 24"><path d="M14.7 6.3a4 4 0 0 0-5.4 5.4l-6 6a1.4 1.4 0 0 0 2 2l6-6a4 4 0 0 0 5.4-5.4l-2.5 2.5-2-.5-.5-2z"/></svg>
+        </span>
+        <h1 class="topo__titulo">Consultor de Ferramentas <span>GFER</span></h1>
+      </div>
       <label class="perfil">
         <span class="perfil__rotulo">Perfil</span>
         <select id="seletor-perfil" class="perfil__select">
@@ -27,9 +35,12 @@
         Buscar por OP, estação, locação, Kardex, número, VE, O-ring ou descrição
       </label>
       <div class="busca__linha">
-        <input id="campo-busca" class="busca__campo" type="search" name="q"
-               placeholder="Ex.: KDX1020, OP-2026-01, A1-G03-P05, 12x2"
-               aria-describedby="status-busca" enterkeyhint="search">
+        <div class="busca__caixa">
+          <svg class="icone busca__icone" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+          <input id="campo-busca" class="busca__campo" type="search" name="q"
+                 placeholder="Ex.: KDX1020, OP-2026-01, A1-G03-P05, 12x2"
+                 aria-describedby="status-busca" enterkeyhint="search">
+        </div>
         <button type="submit" class="busca__botao">Buscar</button>
       </div>
     </form>
@@ -42,11 +53,11 @@
     <!-- UC05: acesso rápido por usuário -->
     <section id="acesso-rapido" class="rapido" aria-label="Acesso rápido">
       <div class="rapido__bloco">
-        <h2 class="rapido__titulo">★ Favoritos</h2>
+        <h2 class="rapido__titulo"><svg class="icone" viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3 2.8 5.7 6.2.9-4.5 4.4 1 6.2L12 17.3 6.5 20.2l1-6.2L3 9.6l6.2-.9z"/></svg> Favoritos</h2>
         <ul id="lista-favoritos" class="rapido__lista"></ul>
       </div>
       <div class="rapido__bloco">
-        <h2 class="rapido__titulo">🕘 Buscas recentes</h2>
+        <h2 class="rapido__titulo"><svg class="icone" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg> Buscas recentes</h2>
         <ul id="lista-recentes" class="rapido__lista"></ul>
       </div>
     </section>
@@ -59,7 +70,7 @@
   <dialog id="modal-ficha" class="modal" aria-labelledby="ficha-titulo">
     <form method="dialog" class="modal__cabecalho">
       <h2 id="ficha-titulo" class="modal__titulo">Ficha Técnica</h2>
-      <button type="submit" class="modal__fechar" aria-label="Fechar ficha técnica">&times;</button>
+      <button type="submit" class="modal__fechar" aria-label="Fechar ficha técnica"><svg class="icone" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg></button>
     </form>
     <div id="ficha-conteudo" class="modal__corpo"></div>
   </dialog>
@@ -68,7 +79,7 @@
   <dialog id="modal-cadastro" class="modal" aria-labelledby="cadastro-titulo">
     <form method="dialog" class="modal__cabecalho">
       <h2 id="cadastro-titulo" class="modal__titulo">Cadastrar ferramenta/insumo</h2>
-      <button type="submit" class="modal__fechar" aria-label="Fechar cadastro">&times;</button>
+      <button type="submit" class="modal__fechar" aria-label="Fechar cadastro"><svg class="icone" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg></button>
     </form>
 
     <form id="form-cadastro" class="modal__corpo cadastro" novalidate autocomplete="off">
