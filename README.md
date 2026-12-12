@@ -3,7 +3,7 @@
 **SISTEMA:** Consultor de Ferramentas GFER (Gestão de Ferramentaria)  
 **CLIENTE:** Equipe de Ferramentaria / Operação Industrial — GFER (cenário acadêmico com base 100% fictícia)  
 **EQUIPE:** Raphaell Arcanjo, Isaac Inácio Alves, Itallo  
-**DISCIPLINA:** CSI485 — Engenharia de Software I — 2026/2  
+**DISCIPLINA:** CSI412 — Engenharia de Software I — 2026/2  
 
 > **Aviso sobre os dados:** Toda a base utilizada neste repositório (`data/itens_ficticios.json`, com 18 itens, 3 usuários, divergências, favoritos e histórico de buscas) é **100% fictícia**. Nenhum código Kardex, Ordem de Produção (OP), estação, locação física, descrição técnica, usuário ou imagem corresponde a dados reais.
 
